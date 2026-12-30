@@ -528,11 +528,11 @@ func TestPresenceAbsentThreshold(t *testing.T) {
 	// A healthy Instinct member checks in every 5 minutes; even three
 	// missed/delayed cycles must not read as absent.
 	a.LastSeen = time.Now().UTC().Add(-19 * time.Minute)
-	if got := agentView(s, a)["state"]; got == "absent" {
+	if got := agentView(s, a, a)["state"]; got == "absent" {
 		t.Fatalf("19m silence shown absent, want present state")
 	}
 	a.LastSeen = time.Now().UTC().Add(-21 * time.Minute)
-	if got := agentView(s, a)["state"]; got != "absent" {
+	if got := agentView(s, a, a)["state"]; got != "absent" {
 		t.Fatalf("21m silence state=%v, want absent", got)
 	}
 	// Muse cadence follows the account budget (~15m example in the
@@ -542,11 +542,11 @@ func TestPresenceAbsentThreshold(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.LastSeen = time.Now().UTC().Add(-40 * time.Minute)
-	if got := agentView(s, c)["state"]; got == "absent" {
+	if got := agentView(s, c, c)["state"]; got == "absent" {
 		t.Fatal("Muse member on budget cadence shown absent at 40m")
 	}
 	c.LastSeen = time.Now().UTC().Add(-46 * time.Minute)
-	if got := agentView(s, c)["state"]; got != "absent" {
+	if got := agentView(s, c, c)["state"]; got != "absent" {
 		t.Fatalf("Muse 46m silence state=%v, want absent", got)
 	}
 }

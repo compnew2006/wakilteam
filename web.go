@@ -26,13 +26,14 @@ func (s *Server) handleAdminState(w http.ResponseWriter, r *http.Request) {
 	}
 	var agents []map[string]any
 	for _, a := range s.store.Agents() {
-		agents = append(agents, agentViewAdmin(s.store, a, true))
+		agents = append(agents, agentViewAdmin(s.store, a, true, true))
 	}
 	writeJSON(w, 200, map[string]any{
 		"agents": agents, "groups": s.store.Groups(),
 		"tasks": s.store.Tasks(), "messages": s.store.RecentMessages(50),
 		"threads":  s.store.Threads(""),
 		"memories": s.store.AllMemories(), "files": s.store.AllFiles(),
+		"video_gens": s.store.AllVideoGens(),
 	})
 }
 
@@ -41,12 +42,14 @@ func (s *Server) handleAdminAddAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Name    string   `json:"name"`
-		Role    string   `json:"role"`
-		Caps    []string `json:"caps"`
-		General bool     `json:"general"`
-		Env     string   `json:"env"`
-		Groups  []string `json:"groups"`
+		Name               string   `json:"name"`
+		Role               string   `json:"role"`
+		Caps               []string `json:"caps"`
+		General            bool     `json:"general"`
+		Env                string   `json:"env"`
+		Groups             []string `json:"groups"`
+		VideoWeeklyLimit   int      `json:"video_weekly_limit"`
+		VideoWeeklyMinutes float64  `json:"video_weekly_minutes"`
 	}
 	if err := decode(r, &in); err != nil {
 		writeErr(w, 400, err)
@@ -55,10 +58,20 @@ func (s *Server) handleAdminAddAgent(w http.ResponseWriter, r *http.Request) {
 	if in.Env == "" {
 		in.Env = "generic"
 	}
+	if in.VideoWeeklyLimit < 0 || in.VideoWeeklyMinutes < 0 {
+		writeJSON(w, 400, map[string]string{"error": "video limits cannot be negative"})
+		return
+	}
 	a, code, err := s.store.AddAgent(in.Name, in.Role, in.Caps, in.General, in.Env, in.Groups)
 	if err != nil {
 		writeErr(w, 400, err)
 		return
+	}
+	if in.VideoWeeklyLimit > 0 || in.VideoWeeklyMinutes > 0 {
+		if err := s.store.SetVideoLimits(a.ID, in.VideoWeeklyLimit, in.VideoWeeklyMinutes); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
 	}
 	prompt, err := JoinPrompt(a.Role, a.Env, s.serverURL, a.Name, code)
 	if err != nil {
@@ -67,7 +80,7 @@ func (s *Server) handleAdminAddAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	// The prompt carries a one-time claim code, never a secret.
-	writeJSON(w, 201, map[string]any{"agent": agentViewAdmin(s.store, a, true), "join_prompt": prompt,
+	writeJSON(w, 201, map[string]any{"agent": agentViewAdmin(s.store, a, true, true), "join_prompt": prompt,
 		"claim_expires_at": a.ClaimExp})
 }
 
@@ -77,14 +90,21 @@ func (s *Server) handleAdminAgentAction(w http.ResponseWriter, r *http.Request) 
 	}
 	id, action := r.PathValue("id"), r.PathValue("action")
 	var in struct {
-		Groups []string `json:"groups"`
-		Group  string   `json:"group"`
-		Env    string   `json:"env"`
+		Groups             []string `json:"groups"`
+		Group              string   `json:"group"`
+		Env                string   `json:"env"`
+		VideoWeeklyLimit   int      `json:"video_weekly_limit"`
+		VideoWeeklyMinutes float64  `json:"video_weekly_minutes"`
 	}
 	_ = decode(r, &in)
 	switch action {
 	case "groups": // move / set groups
 		if err := s.store.SetAgentGroups(id, in.Groups); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+	case "video-limits": // owner's weekly video generation limits; 0 = record only
+		if err := s.store.SetVideoLimits(id, in.VideoWeeklyLimit, in.VideoWeeklyMinutes); err != nil {
 			writeErr(w, 400, err)
 			return
 		}
@@ -180,7 +200,7 @@ func (s *Server) handleAdminConversation(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, 200, map[string]any{
-		"agent": agentViewAdmin(s.store, a, true), "messages": msgs,
+		"agent": agentViewAdmin(s.store, a, true, true), "messages": msgs,
 		"tasks": s.store.TasksForAgent(a.Name),
 	})
 }

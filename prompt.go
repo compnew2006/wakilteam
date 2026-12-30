@@ -50,6 +50,10 @@ func JoinPrompt(role, env, serverURL, name, claimCode string) (string, error) {
 	b.WriteString("## Files (up to 100MB)\n\n")
 	fmt.Fprintf(&b, "- Send a file: `POST %s/files?to_agent=<name>&name=<filename>` (or `to_group=<group>`, maestro may use `team=1`) with your token header and the raw file bytes as the body. The reply carries size and SHA-256; the recipient gets a message with the file id. Executable files are refused.\n", serverURL)
 	fmt.Fprintf(&b, "- Receive: `GET %s/files` lists files addressed to you; `GET %s/files/<id>` downloads one (only the addressed recipient, group members, team, uploader, or owner can). Verify the SHA-256 from the message/header before using the file. Files expire after 7 days; `DELETE %s/files/<id>` removes your own upload.\n\n", serverURL, serverURL, serverURL)
+	if env == "Muse" {
+		b.WriteString("## Video generation log\n\n")
+		fmt.Fprintf(&b, "- After every video you generate, report it: `POST %s/videos` with your token header and JSON `{\"duration_sec\": <measured seconds>, \"status\": \"success\" or \"failed\", \"project\": \"<project/task if any>\", \"counted\": true or false}`. Measure the real duration (ffprobe or the generator's own report), never guess. `counted` is true only when the generation consumed your weekly video limit; a failure that consumed nothing is `counted: false`. The reply shows your weekly usage, remaining count/minutes, and reset time (Monday 00:00 Africa/Cairo). Before generating, `GET %s/videos` shows the same; if you have reached the limit, stop and tell the maestro/owner instead of generating.\n\n", serverURL, serverURL)
+	}
 	b.WriteString("## Working rules\n\n")
 	if role == "maestro" {
 		b.WriteString("- Assign each task to a named member, or release it open for the first present, free, capability-matching member. You may target a group.\n")
