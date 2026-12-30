@@ -38,13 +38,29 @@ func wakeAgents(targets []*Agent, eventType, id string) {
 	}
 }
 
-// targetsForTask: named assignee, else eligible members (group/tag aware).
+// targetsForTask: named assignee, else eligible members (group/tag
+// aware). An owner task wakes its executors and its supervisor.
 func (s *Store) targetsForTask(t *Task) []*Agent {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []*Agent
 	for _, a := range s.d.Agents {
-		if eligible(a, t) {
+		if eligible(a, t) || a.Name == t.Supervisor || t.isExecutor(a.Name) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// taskWatchers: maestro plus the task supervisor, woken when a part
+// or task finishes, blocks, or fails so results get collected.
+func (s *Store) taskWatchers(taskID string) []*Agent {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t := s.taskLocked(taskID)
+	var out []*Agent
+	for _, a := range s.d.Agents {
+		if a.Role == "maestro" || (t != nil && a.Name == t.Supervisor) {
 			out = append(out, a)
 		}
 	}
@@ -56,7 +72,26 @@ func (s *Store) targetsForMessage(m *Message) []*Agent {
 	defer s.mu.Unlock()
 	var out []*Agent
 	for _, a := range s.d.Agents {
-		if a.Name != m.From && visibleTo(m, a) {
+		if a.Name != m.From && (visibleTo(m, a) || s.summonedThreadsLocked(a)[threadKey(m)]) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// taskParticipants: executors, supervisor, maestro — woken on task
+// replies and returns so coordination does not wait for polling.
+func (s *Store) taskParticipants(taskID, except string) []*Agent {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t := s.taskLocked(taskID)
+	var out []*Agent
+	for _, a := range s.d.Agents {
+		if a.Name == except {
+			continue
+		}
+		if a.Role == "maestro" || (t != nil && (a.Name == t.Supervisor || t.isExecutor(a.Name) ||
+			a.Name == t.Assignee || a.Name == t.ClaimedBy)) {
 			out = append(out, a)
 		}
 	}

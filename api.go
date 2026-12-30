@@ -150,6 +150,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /admin/threads", s.handleAdminThreads)
 	mux.HandleFunc("GET /admin/threads/{id}", s.handleAdminThread)
 	mux.HandleFunc("POST /admin/groups", s.handleAdminAddGroup)
+	mux.HandleFunc("POST /admin/tasks", s.handleAdminCreateTask)
 	mux.HandleFunc("POST /admin/tasks/{id}/cancel", s.handleAdminCancelTask)
 	mux.HandleFunc("DELETE /admin/memory/{id}", s.handleAdminDeleteMemory)
 	mux.HandleFunc("POST /admin/agents/{id}/file", s.handleAdminUploadFile)
@@ -213,19 +214,28 @@ func (s *Server) handleTaskAction(w http.ResponseWriter, r *http.Request) {
 	switch action {
 	case "claim":
 		err = s.store.Claim(id, a)
+		if err == nil {
+			wakeAgents(s.store.taskWatchers(id), "task_claimed", id)
+		}
 	case "done", "blocked", "failed":
 		err = s.store.Finish(id, a, action, in["result"])
 		if err == nil {
-			wakeAgents(s.store.maestroAgents(), "task_"+action, id)
+			wakeAgents(s.store.taskWatchers(id), "task_"+action, id)
 		}
 	case "reply":
 		err = s.store.ReplyTask(id, a, in["body"])
+		if err == nil {
+			wakeAgents(s.store.taskParticipants(id, a.Name), "task_reply", id)
+		}
 	case "return":
-		if a.Role != "maestro" {
-			writeJSON(w, 403, map[string]string{"error": "only the maestro returns work"})
+		if a.Role != "maestro" && !s.store.IsSupervisor(id, a.Name) {
+			writeJSON(w, 403, map[string]string{"error": "only the maestro or the task supervisor returns work"})
 			return
 		}
 		err = s.store.ReturnForRepair(id, a, in["note"])
+		if err == nil {
+			wakeAgents(s.store.taskParticipants(id, a.Name), "task_returned", id)
+		}
 	default:
 		writeJSON(w, 404, map[string]string{"error": "unknown action"})
 		return

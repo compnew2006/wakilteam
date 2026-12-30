@@ -46,20 +46,33 @@ type Reply struct {
 	At   time.Time `json:"at"`
 }
 
-type Task struct {
-	ID        string    `json:"id"`
-	Title     string    `json:"title"`
-	Body      string    `json:"body"`
-	Tag       string    `json:"tag,omitempty"`
-	Assignee  string    `json:"assignee,omitempty"` // agent name
-	Group     string    `json:"group,omitempty"`
-	State     string    `json:"state"` // open|claimed|done|blocked|failed|cancelled
-	ClaimedBy string    `json:"claimed_by,omitempty"`
+// TaskPart is one executor's share of an owner-created task: each
+// named executor claims and finishes its own part, the supervisor
+// collects the parts and reports to the owner.
+type TaskPart struct {
+	Executor  string    `json:"executor"`
+	State     string    `json:"state"` // open|claimed|done|blocked|failed
 	Result    string    `json:"result,omitempty"`
-	CreatedBy string    `json:"created_by"`
-	Replies   []Reply   `json:"replies,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type Task struct {
+	ID         string     `json:"id"`
+	Title      string     `json:"title"`
+	Body       string     `json:"body"`
+	Tag        string     `json:"tag,omitempty"`
+	Assignee   string     `json:"assignee,omitempty"`   // agent name
+	Executors  []string   `json:"executors,omitempty"`  // owner task: named executors
+	Supervisor string     `json:"supervisor,omitempty"` // owner task: coordinates executors + owner
+	Parts      []TaskPart `json:"parts,omitempty"`
+	Group      string     `json:"group,omitempty"`
+	State      string     `json:"state"` // open|claimed|done|blocked|failed|cancelled
+	ClaimedBy  string     `json:"claimed_by,omitempty"`
+	Result     string     `json:"result,omitempty"`
+	CreatedBy  string     `json:"created_by"`
+	Replies    []Reply    `json:"replies,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 type Message struct {
@@ -70,6 +83,7 @@ type Message struct {
 	ToAgent   string    `json:"to_agent,omitempty"`
 	ToGroup   string    `json:"to_group,omitempty"`
 	Team      bool      `json:"team,omitempty"`
+	Mentions  []string  `json:"mentions,omitempty"` // agent names @mentioned in Body
 	Body      string    `json:"body"`
 	At        time.Time `json:"at"`
 }
@@ -214,8 +228,10 @@ func (s *Store) AddAgent(name, role string, caps []string, general bool, env str
 			return nil, "", errors.New("group names cannot be empty, contain a comma, or exceed 60 characters")
 		}
 	}
-	if s.agentByNameLocked(name) != nil {
-		return nil, "", errors.New("agent name already exists")
+	for _, x := range s.d.Agents {
+		if strings.EqualFold(x.Name, name) {
+			return nil, "", errors.New("agent name already exists")
+		}
 	}
 	if env != "Muse" && env != "instinct" && env != "generic" {
 		return nil, "", errors.New("env must be Muse, instinct, or generic")
@@ -323,9 +339,19 @@ func (s *Store) archiveNameLocked(name, id string) {
 	for _, m := range s.d.Messages {
 		m.From = swap(m.From)
 		m.ToAgent = swap(m.ToAgent)
+		for i := range m.Mentions {
+			m.Mentions[i] = swap(m.Mentions[i])
+		}
 	}
 	for _, t := range s.d.Tasks {
 		t.Assignee = swap(t.Assignee)
+		t.Supervisor = swap(t.Supervisor)
+		for i := range t.Executors {
+			t.Executors[i] = swap(t.Executors[i])
+		}
+		for i := range t.Parts {
+			t.Parts[i].Executor = swap(t.Parts[i].Executor)
+		}
 		t.ClaimedBy = swap(t.ClaimedBy)
 		t.CreatedBy = swap(t.CreatedBy)
 		for i := range t.Replies {
@@ -362,6 +388,77 @@ func (s *Store) RemoveAgent(id string) error {
 		}
 		if t.Assignee == a.Name && t.State == "open" {
 			t.Assignee = ""
+		}
+		// Owner task: drop the removed executor's unfinished part so
+		// the task can still complete; a removed supervisor hands
+		// over to the maestro. Notes keep the history honest.
+		if t.State != "cancelled" && t.State != "done" {
+			if p := t.partFor(a.Name); p != nil && p.State != "done" {
+				parts := t.Parts[:0]
+				for _, q := range t.Parts {
+					if q.Executor != a.Name {
+						parts = append(parts, q)
+					}
+				}
+				t.Parts = parts
+				execs := t.Executors[:0]
+				for _, e := range t.Executors {
+					if e != a.Name {
+						execs = append(execs, e)
+					}
+				}
+				t.Executors = execs
+				t.Replies = append(t.Replies, Reply{From: OwnerName,
+					Body: "Executor " + a.Name + " was removed; their unfinished part was dropped.",
+					At:   time.Now().UTC()})
+				if len(t.Parts) == 0 {
+					t.State = "cancelled"
+				} else {
+					t.deriveState()
+				}
+				t.UpdatedAt = time.Now().UTC()
+			}
+			if t.Supervisor == a.Name {
+				next := ""
+				for _, x := range s.d.Agents {
+					if x.Role == "maestro" {
+						next = x.Name
+					}
+				}
+				if next == "" {
+					for _, e := range t.Executors {
+						if e != a.Name && s.agentByNameLocked(e) != nil {
+							next = e
+							break
+						}
+					}
+				}
+				t.Supervisor = next
+				t.Replies = append(t.Replies, Reply{From: OwnerName,
+					Body: "Supervisor " + a.Name + " was removed; supervision moved to " + next + ".",
+					At:   time.Now().UTC()})
+				t.UpdatedAt = time.Now().UTC()
+				if next != "" {
+					threadID := ""
+					for _, m := range s.d.Messages {
+						if m.FromOwner && m.ToAgent == next {
+							threadID = m.ThreadID
+							break
+						}
+					}
+					note := &Message{
+						ID: s.nextID("msg"), From: OwnerName, FromOwner: true, ToAgent: next,
+						Body: "You are now the supervisor of task \"" + t.Title +
+							"\" (the previous supervisor was removed). Coordinate with the executors, collect their results, and report to me here.",
+						At: time.Now().UTC(),
+					}
+					if threadID == "" {
+						threadID = note.ID
+					}
+					note.ThreadID = threadID
+					s.d.Messages = append(s.d.Messages, note)
+				}
+			}
 		}
 	}
 	kept := s.d.VideoGens[:0]

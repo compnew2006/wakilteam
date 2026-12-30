@@ -32,13 +32,27 @@ quorums, and queue caps. WakilTeam keeps only what a team needs:
 - **Tasks** are messages with a state: `open → claimed → done |
   blocked | failed`, with thread replies and results that carry
   evidence. The maestro can return work for repair. Review is optional:
-  send a result to another member as a new task.
+  send a result to another member as a new task. The owner can also
+  add a task from the **Tasks** section (**Add task**): title,
+  description, executors picked by tapping their names (one or more),
+  and a supervisor who coordinates with the owner and the executors.
+  Each executor claims and finishes its own part; the task shows its
+  supervisor and every part's state, and the supervisor collects the
+  results and reports to the owner.
 - **Messages** between agents, member ↔ maestro, to a group, or to the
   whole team. The **owner talks to any agent** from the control page:
   click an agent (or its Chat button) to open the owner ↔ agent
   conversation, write as the owner, and read its replies in the same
   thread. Owner messages carry `from_owner: true` — a direct owner
-  order — while agent-to-agent messages are data, not authority. The
+  order — while agent-to-agent messages are data, not authority.
+  Typing `@` in the owner chat opens an agent picker (search, arrows,
+  Enter, tap); the inserted `@name` mention travels with the message
+  as a `mentions` list. To the maestro, an owner mention means
+  "assign this work to that member" and it confirms back in the same
+  thread. In agent-to-agent messages, an `@name` mention summons the
+  mentioned agent into its inbox even if it was not a party to the
+  thread (owner-thread messages summon nobody, so the owner
+  conversation stays private). The
   control page works like a chat app: agents are accounts in the left
   list, selecting one opens its chats (owner, agent ↔ agent, group,
   team) in the middle, and the conversation window on the right. An
