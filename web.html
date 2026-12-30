@@ -52,22 +52,21 @@ display:flex;flex-direction:column}
 .d-free{background:var(--free)}.d-busy{background:var(--busy)}.d-absent{background:var(--absent)}
 .meta{color:var(--muted);font-size:.83rem;margin:.45rem 0;line-height:1.55;overflow-wrap:anywhere}
 .chips{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:var(--s1)}
-.chip{max-width:100%;overflow-wrap:anywhere;display:inline-flex;align-items:center;gap:.15rem;background:#efeeec;border:1px solid var(--line);color:var(--text);
-border-radius:99px;padding:.18rem .3rem .18rem .6rem;font-size:.76rem}
-.chip.plain{padding:.22rem .65rem}
+.chip{max-width:100%;overflow-wrap:anywhere;display:inline-flex;align-items:center;gap:.1rem;background:#efeeec;border:1px solid var(--line);color:var(--text);
+border-radius:99px;padding:.12rem .25rem .12rem .55rem;font-size:.75rem;line-height:1.35}
 .grouppick{display:flex;flex-wrap:wrap;gap:.4rem}
-.grouppick button{border-radius:99px;padding:.45rem .9rem;min-height:2.5rem;background:var(--panel);font-size:.85rem;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.grouppick button{border-radius:99px;padding:.35rem .8rem;min-height:2.25rem;background:var(--panel);font-size:.83rem;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .grouppick button.sel{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 .grouppick button.sel::before{content:"✓ "}
 .grouppick .empty{padding:.3rem 0}
-.pickrow{display:flex;gap:var(--s2);margin-top:var(--s2)}.pickrow input{flex:1;min-width:0}
-.vbar{height:.5rem;background:#efeeec;border-radius:99px;overflow:hidden;margin:.35rem 0 .2rem}
+.pickrow{display:flex;gap:var(--s2);margin-top:var(--s2);flex-wrap:wrap}.pickrow input{flex:0 1 15rem;min-width:min(10rem,100%)}.pickrow button{flex:none}
+.vbar{height:.45rem;background:#e3e0da;border-radius:99px;overflow:hidden;margin:.4rem 0 .25rem}
 .vbar i{display:block;height:100%;background:var(--accent);border-radius:99px}
 .vbar.warn i{background:var(--busy)}.vbar.full i{background:var(--danger)}
-.vmeta{font-size:.78rem;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.vmeta{font-size:.76rem;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
 .vmeta .full{color:var(--danger);font-weight:700}.vmeta .warn{color:var(--busy);font-weight:700}
 .vform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:var(--s2);align-items:end;margin-top:var(--s2)}
-.chip button{background:none;border:0;color:var(--muted);cursor:pointer;padding:.15rem .35rem;font-size:.9rem;line-height:1;border-radius:99px;min-height:1.6rem}
+.chip button{background:none;border:0;color:var(--muted);cursor:pointer;padding:.1rem .3rem;font-size:.9rem;line-height:1;border-radius:99px;min-height:1.5rem;min-width:1.5rem}
 .chip button:hover{color:var(--danger)}
 .row{display:flex;gap:var(--s2);flex-wrap:wrap;margin-top:var(--s3);align-items:center}
 .agent .row{margin-top:auto;padding-top:var(--s3)}
@@ -80,21 +79,27 @@ button:hover{background:rgba(239,238,236,.7)}
 button.primary{background:var(--accent);color:#fff;font-weight:600;border:0;box-shadow:var(--shadow-card)}
 button.primary:hover{background:rgba(0,128,105,.9)}
 button.danger{color:var(--danger);background:transparent}button.ghost{background:transparent}
-input,select,textarea{width:100%;min-width:0;max-width:100%;font:inherit;color:var(--text);background:var(--panel);border:1px solid rgba(17,27,33,.14);border-radius:8px;caret-color:var(--accent);padding:.6rem .7rem;min-height:2.6rem}
+input,select,textarea{width:100%;min-width:0;max-width:100%;font:inherit;color:var(--text);background:var(--panel);border:1px solid rgba(17,27,33,.14);border-radius:8px;caret-color:var(--accent);padding:.5rem .65rem;min-height:2.5rem}
 input:focus,select:focus,textarea:focus{outline:2px solid #1daa61;outline-offset:1px;box-shadow:0 0 0 3px rgba(29,170,97,.18)}
-.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:var(--s3);align-items:end}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3) var(--s4);align-items:start;max-width:44rem}
+.form .subgroup{border-top:1px solid var(--line);padding-top:var(--s3)}
+.subhead{display:flex;align-items:baseline;gap:var(--s2);flex-wrap:wrap;margin-bottom:var(--s2)}
+.subhead h4{margin:0;font-size:.88rem}.subhead span{color:var(--muted);font-size:.78rem}
+.limitrow{display:grid;grid-template-columns:repeat(2,minmax(0,9.5rem));gap:var(--s3) var(--s4);align-items:end}
+.form .addbtn{justify-self:start;min-width:min(13rem,100%);min-height:2.75rem;padding-inline:1.4rem}
+@media(max-width:560px){.form{grid-template-columns:minmax(0,1fr)}.pickrow{flex-wrap:nowrap}.pickrow input{flex:1 1 auto;min-width:0}.limitrow{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .form .wide{grid-column:1/-1}
 label{font-size:.78rem;color:var(--muted);display:grid;gap:.3rem}
-.check{display:flex;align-items:center;gap:.5rem;font-size:.86rem;color:var(--text);min-height:2.6rem}
+.check{display:flex;align-items:center;gap:.5rem;font-size:.86rem;color:var(--text);min-height:2.5rem}
 .check input{width:1.1rem;height:1.1rem;min-height:0}
 textarea#prompt{width:100%;height:14rem;margin-top:var(--s3);font-family:ui-monospace,monospace;font-size:.8rem}
 details.manage>summary{min-height:2.75rem;cursor:pointer;font-weight:700;font-size:1.05rem;list-style:none;display:flex;align-items:center;gap:var(--s2)}
 details.manage>summary::-webkit-details-marker{display:none}
 details.manage>summary::after{content:"▸";color:var(--muted);margin-inline-start:auto}
 details.manage[open]>summary::after{content:"▾"}
-.managegrid{display:grid;gap:var(--s5);margin-top:var(--s4)}
+.managegrid{display:grid;gap:var(--s5);margin-top:var(--s4);align-items:start}
 .managegrid h3{margin:0 0 var(--s3);font-size:.98rem}
-@media(min-width:900px){.managegrid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}.side-stack{display:grid;gap:var(--s5);align-content:start}}
+@media(min-width:900px){.managegrid{grid-template-columns:minmax(0,46rem) minmax(15rem,1fr)}.side-stack{display:grid;gap:var(--s5);align-content:start}}
 .cols{display:grid;gap:var(--s5)}
 .cols>.card{margin-bottom:0;min-width:0}
 @media(min-width:1100px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;margin-bottom:var(--s5)}}
@@ -155,7 +160,7 @@ overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.55;text-align:start}
 .convhead h2{margin:0;font-size:1.05rem}
 .taskline{border-bottom:1px solid var(--line);padding:.6rem 0;font-size:.9rem;overflow-wrap:anywhere}
 .taskline .res{color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;max-width:72ch;margin-top:.2rem}
-@media(pointer:coarse){button,nav a,.chatbtn{min-height:2.75rem}.chip button{min-height:2.75rem;min-width:2.75rem}.feed button{min-height:2.75rem}input,select,textarea,.composer textarea,textarea#prompt{font-size:16px}}
+@media(pointer:coarse){button,nav a,.chatbtn{min-height:2.75rem}.grouppick button{min-height:2.75rem}.chip button{position:relative}.chip button::after{content:"";position:absolute;inset:-.7rem}.feed button{min-height:2.75rem}input,select,textarea,.composer textarea,textarea#prompt{font-size:16px}}
 @media(max-width:1023px){nav{order:3;flex-basis:100%}#who{display:none}.card{scroll-margin-top:8.5rem}}
 @media(max-width:760px){
  header{gap:var(--s2)}h1{font-size:1.12rem}h1 small{display:none}
@@ -174,6 +179,7 @@ h1{min-width:0;overflow-wrap:anywhere}.spacer{min-width:0}
 .sechead label{min-width:0;flex:0 1 auto}.sechead select{width:min(12rem,100%);max-width:100%;text-overflow:ellipsis}
 .agent .row button{flex:0 1 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .side-stack{display:grid;gap:var(--s5);align-content:start}
+.side-stack>div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:var(--s4)}
 table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-child(3),td:nth-child(3),th:nth-child(4),td:nth-child(4){width:20%}th:nth-child(5),td:nth-child(5){width:6rem}
 @media(max-width:420px){
  header{gap:var(--s2)}h1{font-size:1.05rem}.logo{width:2.1rem;height:2.1rem}
@@ -196,14 +202,14 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 .panehead{display:flex;align-items:center;gap:var(--s2);padding:.8rem 1rem;min-height:3.4rem;border-bottom:1px solid var(--line);background:#f0f2f5;flex-wrap:wrap}
 .panehead h2{margin:0;font-size:1rem}.panehead .count{color:var(--accent);font-weight:700;font-size:.85rem}
 .panebody{overflow-y:auto;min-height:0;flex:1}
-.acct{display:flex;gap:.8rem;align-items:flex-start;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.9rem 1rem;cursor:pointer}
+.acct{display:flex;gap:.65rem;align-items:flex-start;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.8rem .9rem;cursor:pointer}
 .acct:hover{background:#f5f6f6}.acct.sel{background:#f0f2f5;box-shadow:inset 3px 0 0 var(--accent)}
-.acct .avatar{width:2.75rem;height:2.75rem;font-size:1.05rem}
+.acct .avatar{width:2.5rem;height:2.5rem;font-size:1rem}
 .acct .main{flex:1;min-width:0}.acct .nm{font-weight:700;font-size:1rem;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
-.acct .sub{color:var(--muted);font-size:.82rem;line-height:1.5;margin-top:.15rem;overflow-wrap:anywhere}
-.acct .acts{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.65rem;align-items:center}
-.acct .acts button{padding:.4rem .7rem;min-height:2.5rem;font-size:.8rem;border-radius:99px}
-.acct .acts .danger{margin-inline-start:auto}
+.acct .sub{color:var(--muted);font-size:.8rem;line-height:1.45;margin-top:.15rem;overflow-wrap:anywhere}
+.acct .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;margin-top:.6rem}
+.acct .acts button{width:100%;padding:.4rem .5rem;min-height:2.5rem;font-size:.8rem;border-radius:8px;overflow:hidden;text-overflow:ellipsis}
+.acct .acts button:last-child:nth-child(odd){grid-column:1/-1}
 .acct:focus-visible,button:focus-visible,nav a:focus-visible{outline:2px solid #1daa61;outline-offset:2px}
 .chatrow{display:flex;gap:.7rem;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.65rem .9rem;cursor:pointer}
 .chatrow:hover{background:#f5f6f6}.chatrow.sel{background:#f0f2f5;box-shadow:inset 3px 0 0 var(--accent)}
@@ -280,17 +286,18 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 <div class="wide"><label>Groups — tap to select</label>
 <div class="grouppick" id="n-groups-pick" role="group" aria-label="Groups"></div>
 <div class="pickrow"><input id="n-group-new" placeholder="new group name"><button type="button" onclick="addPickedGroup()">+ New group</button></div></div>
-<label>Weekly video limit (count, 0 = none)<input id="n-vlimit" type="number" min="0" step="1" placeholder="0"></label>
-<label>Weekly video limit (minutes, 0 = none)<input id="n-vminutes" type="number" min="0" step="0.5" placeholder="0"></label>
-<label class="check"><input id="n-general" type="checkbox"> General member</label>
-<button class="primary wide" style="justify-self:start;min-width:min(14rem,100%);min-height:2.9rem" onclick="addAgent()">Add + join prompt</button>
+<label class="check wide"><input id="n-general" type="checkbox"> General member — can take any task</label>
+<div class="wide subgroup"><div class="subhead"><h4>Weekly video limits</h4><span>0 = no limit, record only</span></div>
+<div class="limitrow">
+<label>Videos / week<input id="n-vlimit" type="number" min="0" step="1" placeholder="0"></label>
+<label>Minutes / week<input id="n-vminutes" type="number" min="0" step="0.5" placeholder="0"></label>
+</div></div>
+<button class="primary wide addbtn" onclick="addAgent()">Add + join prompt</button>
 </div>
 <textarea id="prompt" hidden readonly></textarea>
-<div class="row"><button id="copy" hidden onclick="copyPrompt()">Copy prompt</button><span id="claim-note" class="meta"></span><button id="cancel-claim" class="danger" hidden onclick="cancelClaim()">Cancel claim code</button></div>
+<div class="row"><button id="copy" hidden onclick="copyPrompt()">Copy prompt</button><span id="claim-note" class="meta"></span><button id="cancel-claim" class="danger" hidden onclick="cancelClaim()">Cancel claim</button></div>
 </div>
 <div class="side-stack">
-<div><h3>Groups</h3><div class="chips" id="groups"></div>
-<div class="row"><input id="g-name" placeholder="new group" style="flex:1;min-width:8rem"><button onclick="addGroup()">Add group</button></div></div>
 <div><h3>Memories</h3><div class="feed" id="memories"></div></div>
 </div>
 </div>
@@ -368,15 +375,12 @@ async function load(){
   <div class="sub"><span class="dot d-${esc(a.state)}"></span>${esc(a.state)} · last seen ${rel(a.last_seen)} · ${a.general?'general':esc((a.caps||[]).join(', ')||'no caps')} · ${esc(a.env)}${a.current_task?' · on: '+esc(a.current_task):''}${a.claim_pending?' · claim pending':''}</div>
   <div class="chips">${(a.groups||[]).map(g=>`<span class="chip">${esc(g)}<button title="Leave group" data-act="leave" data-id="${esc(a.id)}" data-group="${esc(g)}" data-name="${esc(a.name)}">×</button></span>`).join('')||'<span class="meta" style="margin:0">no groups</span>'}</div>
   ${videoBar(a)}
-  <div class="acts"><button data-act="move" data-id="${esc(a.id)}" data-name="${esc(a.name)}" data-groups="${esc((a.groups||[]).join(', '))}">Move groups</button>
-  <button data-act="vlimits" data-id="${esc(a.id)}" data-name="${esc(a.name)}" data-vlimit="${a.video_usage?a.video_usage.limit_count:0}" data-vminutes="${a.video_usage?a.video_usage.limit_minutes:0}">Video limits</button>
-  <button data-act="rotate" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Rotate token</button>
-  ${a.claim_pending?`<button class="danger" data-act="cancelclaim" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Cancel claim code</button>`:''}
-  <button class="danger" data-act="remove" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Remove</button></div></div></div>`).join('')
+  <div class="acts"><button title="Move groups" data-act="move" data-id="${esc(a.id)}" data-name="${esc(a.name)}" data-groups="${esc((a.groups||[]).join(', '))}">Move groups</button>
+  <button title="Video limits" data-act="vlimits" data-id="${esc(a.id)}" data-name="${esc(a.name)}" data-vlimit="${a.video_usage?a.video_usage.limit_count:0}" data-vminutes="${a.video_usage?a.video_usage.limit_minutes:0}">Video limits</button>
+  <button title="Rotate token" data-act="rotate" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Rotate token</button>
+  ${a.claim_pending?`<button class="danger" title="Cancel claim" data-act="cancelclaim" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Cancel claim</button>`:''}
+  <button class="danger" title="Remove" data-act="remove" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Remove</button></div></div></div>`).join('')
   :'<div class="empty" style="padding:1rem">No agents yet. Add your maestro first, then members.</div>';
- $('groups').innerHTML=(d.groups||[]).length?(d.groups).map(g=>{
-   const n=agents.filter(a=>(a.groups||[]).includes(g)).length;
-   return `<span class="chip plain">${esc(g)} · ${n}</span>`}).join(''):'<span class="empty">No groups yet.</span>';
  const rank={blocked:0,claimed:1,open:2,failed:3,done:4,cancelled:5};
  tasks.sort((x,y)=>(rank[x.state]??9)-(rank[y.state]??9));
  $('tasks').innerHTML=tasks.length?'<table><thead><tr><th>Title</th><th>State</th><th>Assignee</th><th>Claimed by</th><th></th></tr></thead><tbody>'+
@@ -570,7 +574,8 @@ function openModal({title,text,ok='OK',danger=false,input=null,placeholder='',gr
   $('m-groups-wrap').hidden=!groups;$('m-group-new').value='';
   if(groups){const draw=()=>renderGroupPick($('m-groups'),allGroupNames([...modalKnown]),modalGroups,
     g=>{modalGroups.has(g)?modalGroups.delete(g):modalGroups.add(g);draw();});draw();
-   const addM=()=>{const g=$('m-group-new').value.trim();if(!validGroupInput(g))return;
+   const addM=async()=>{const g=$('m-group-new').value.trim();if(!validGroupInput(g))return;
+    if(!await createGroup(g))return;
     modalGroups.add(g);modalKnown.add(g);$('m-group-new').value='';draw();};
    $('m-group-add').onclick=addM;
    $('m-group-new').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addM();}};}
@@ -602,7 +607,11 @@ function renderAddGroups(){renderGroupPick($('n-groups-pick'),allGroupNames([...
  g=>{pickedGroups.has(g)?pickedGroups.delete(g):pickedGroups.add(g);renderAddGroups();});}
 function validGroupInput(g){if(!g)return false;
  if(g.includes(',')||g.length>60){toast('Group names cannot contain a comma or exceed 60 characters.','err');return false;}return true;}
-function addPickedGroup(){const g=$('n-group-new').value.trim();if(!validGroupInput(g))return;
+async function createGroup(g){try{await api('/admin/groups',{method:'POST',body:JSON.stringify({name:g})});
+  if(lastState&&!(lastState.groups||[]).includes(g))lastState.groups=[...(lastState.groups||[]),g];
+  toast('Group '+g+' created.');return true;}catch(e){fail(e);return false;}}
+async function addPickedGroup(){const g=$('n-group-new').value.trim();if(!validGroupInput(g))return;
+ if(!await createGroup(g))return;
  pickedGroups.add(g);pickedKnown.add(g);$('n-group-new').value='';renderAddGroups();}
 $('n-group-new').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addPickedGroup();}});
 let claimTimer=null,claimAgent=null;
@@ -640,9 +649,6 @@ async function rotateAgent(id,name){if(!await confirmBox('Rotate token','Rotate 
  try{const d=await api(`/admin/agents/${id}/rotate`,{method:'POST',body:'{}'});showPrompt(d.join_prompt,d.claim_expires_at,d.agent_id);toast('Token rotated — paste the new prompt to the agent.');}catch(e){fail(e);}}
 async function removeAgent(id,name){if(!await confirmBox('Remove agent','Remove '+name+' from the team? Its token stops immediately.','Remove agent'))return;
  try{await api(`/admin/agents/${id}/remove`,{method:'POST',body:'{}'});toast(name+' removed from the team.');load();}catch(e){fail(e);}}
-async function addGroup(){const g=$('g-name').value.trim();if(!validGroupInput(g))return;
- try{await api('/admin/groups',{method:'POST',body:JSON.stringify({name:g})});$('g-name').value='';toast('Group added.');load();}catch(e){fail(e);}}
-$('g-name').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addGroup();}});
 async function cancelTask(id,title){if(!await confirmBox('Cancel task','Cancel task "'+title+'"? The agent working on it will see it cancelled.','Cancel task'))return;
  try{await api(`/admin/tasks/${id}/cancel`,{method:'POST',body:'{}'});toast('Task cancelled.');load();}catch(e){fail(e);}}
 async function delMem(id){if(!await confirmBox('Delete memory','Delete this memory? This cannot be undone.','Delete memory'))return;
