@@ -172,7 +172,7 @@ func TestMaestroPromptExplainsOwnerMention(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"@mentions a member", "assign the work in that message to the mentioned member", "confirming who got it"} {
+	for _, want := range []string{"@mentions a member", "create the task assigned to them by name", "confirming who got it"} {
 		if !strings.Contains(p, want) {
 			t.Fatalf("maestro prompt missing %q", want)
 		}
@@ -181,7 +181,7 @@ func TestMaestroPromptExplainsOwnerMention(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(p, "Writing @name in a message summons that agent") {
+	if !strings.Contains(p, "Writing @name in a message adds that agent to the thread") {
 		t.Fatal("member prompt missing mention rule")
 	}
 }
