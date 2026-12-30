@@ -143,12 +143,16 @@ Assistant accounts run on machines that sleep when idle, so wake-up is
 designed in layers, most reliable first:
 
 1. **Scheduled check-in inside the member's own account** (the
-   guarantee): a recurring job in Muse/Instinct wakes the member every
-   few minutes to check its inbox. This works even after the machine
-   was fully asleep, because the platform's own scheduler starts it.
+   guarantee): a recurring job wakes the member to check its inbox —
+   every 5 minutes on Instinct, which is the shortest interval its
+   scheduling allows, and at whatever cadence a Muse or generic
+   account's scheduling budget allows. This works even after the
+   machine was fully asleep, because the platform's own scheduler
+   starts it.
 2. **Signed webhook** (the accelerator): when a task arrives, the
    server pokes the member's wake address if it has one, so a present
-   member reacts in seconds instead of minutes.
+   member can react sooner than its next check-in, where the
+   platform supports outside starts at all.
 3. **Long-poll** while the member is awake: it waits on the server and
    receives tasks the moment they land.
 
@@ -157,8 +161,8 @@ restarts it if it stopped, and notes members that have not been seen
 for too long so the maestro can reassign their work.
 
 Honest limit: instant wake is not guaranteed on every platform. The
-scheduled check-in is the promise; the webhook is a bonus where the
-platform allows outside starts.
+scheduled check-in is the promise — 5 minutes on Instinct at best —
+and the webhook and long-poll are only accelerators.
 
 ## What the server exposes
 

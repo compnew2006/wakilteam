@@ -186,7 +186,8 @@ func (s *Server) handleAdminConversation(w http.ResponseWriter, r *http.Request)
 }
 
 // handleAdminOwnerMessage: the owner writes to one agent. The message
-// lands in the agent's inbox and wakes it like any other message.
+// lands in the agent's inbox and reaches it at its next check-in
+// (about 5 minutes on Instinct, its platform minimum).
 func (s *Server) handleAdminOwnerMessage(w http.ResponseWriter, r *http.Request) {
 	if !s.authAdmin(w, r) {
 		return
