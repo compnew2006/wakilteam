@@ -60,14 +60,15 @@ type Task struct {
 }
 
 type Message struct {
-	ID       string    `json:"id"`
-	ThreadID string    `json:"thread_id"`
-	From     string    `json:"from"`
-	ToAgent  string    `json:"to_agent,omitempty"`
-	ToGroup  string    `json:"to_group,omitempty"`
-	Team     bool      `json:"team,omitempty"`
-	Body     string    `json:"body"`
-	At       time.Time `json:"at"`
+	ID        string    `json:"id"`
+	ThreadID  string    `json:"thread_id"`
+	From      string    `json:"from"`
+	FromOwner bool      `json:"from_owner,omitempty"` // true only for the human owner's own messages
+	ToAgent   string    `json:"to_agent,omitempty"`
+	ToGroup   string    `json:"to_group,omitempty"`
+	Team      bool      `json:"team,omitempty"`
+	Body      string    `json:"body"`
+	At        time.Time `json:"at"`
 }
 
 type Memory struct {
@@ -196,6 +197,9 @@ func (s *Store) AddAgent(name, role string, caps []string, general bool, env str
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, "", errors.New("name required")
+	}
+	if strings.EqualFold(name, OwnerName) {
+		return nil, "", errors.New("agent name is reserved for the owner")
 	}
 	if role != "maestro" && role != "member" {
 		return nil, "", errors.New("role must be maestro or member")

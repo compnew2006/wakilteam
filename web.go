@@ -31,6 +31,7 @@ func (s *Server) handleAdminState(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{
 		"agents": agents, "groups": s.store.Groups(),
 		"tasks": s.store.Tasks(), "messages": s.store.RecentMessages(50),
+		"threads":  s.store.Threads(""),
 		"memories": s.store.AllMemories(),
 	})
 }
@@ -166,4 +167,65 @@ func (s *Server) handleAdminDeleteMemory(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, 200, map[string]string{"status": "ok"})
+}
+
+// handleAdminConversation: owner↔agent thread plus that agent's tasks.
+func (s *Server) handleAdminConversation(w http.ResponseWriter, r *http.Request) {
+	if !s.authAdmin(w, r) {
+		return
+	}
+	msgs, a, err := s.store.OwnerConversation(r.PathValue("id"))
+	if err != nil {
+		writeErr(w, 404, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{
+		"agent": agentViewAdmin(s.store, a, true), "messages": msgs,
+		"tasks": s.store.TasksForAgent(a.Name),
+	})
+}
+
+// handleAdminOwnerMessage: the owner writes to one agent. The message
+// lands in the agent's inbox and wakes it like any other message.
+func (s *Server) handleAdminOwnerMessage(w http.ResponseWriter, r *http.Request) {
+	if !s.authAdmin(w, r) {
+		return
+	}
+	var in struct {
+		Body string `json:"body"`
+	}
+	if err := decode(r, &in); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	m, err := s.store.SendOwnerMessage(r.PathValue("id"), in.Body)
+	if err != nil {
+		code := 400
+		if err == ErrNotFound {
+			code = 404
+		}
+		writeErr(w, code, err)
+		return
+	}
+	wakeAgents(s.store.targetsForMessage(m), "owner_message", m.ID)
+	writeJSON(w, 201, m)
+}
+
+func (s *Server) handleAdminThreads(w http.ResponseWriter, r *http.Request) {
+	if !s.authAdmin(w, r) {
+		return
+	}
+	writeJSON(w, 200, map[string]any{"threads": s.store.Threads(r.URL.Query().Get("agent"))})
+}
+
+func (s *Server) handleAdminThread(w http.ResponseWriter, r *http.Request) {
+	if !s.authAdmin(w, r) {
+		return
+	}
+	msgs, ok := s.store.Thread(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, ErrNotFound)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"thread_id": r.PathValue("id"), "messages": msgs})
 }

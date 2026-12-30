@@ -72,6 +72,25 @@ button.danger-solid{background:linear-gradient(135deg,#fb7185,#e11d48);color:#ff
 border-radius:11px;padding:.75rem .95rem;box-shadow:0 14px 36px rgba(0,0,0,.45);font-size:.9rem;animation:pop .16s ease-out;word-break:break-word}
 .toast.err{border-inline-start-color:var(--danger);color:#fecdd3}
 .toast.ok{border-inline-start-color:var(--free)}
+.chatbtn{cursor:pointer}.chatbtn:hover{border-color:var(--accent)}
+.threadlist{display:grid;gap:.45rem}
+.threadrow{display:flex;gap:.7rem;align-items:baseline;width:100%;text-align:start;background:#101830;border:1px solid var(--line);
+border-radius:11px;padding:.7rem .85rem;cursor:pointer;color:var(--text)}
+.threadrow:hover{border-color:var(--accent)}.threadrow.sel{border-color:var(--accent);background:#12283a}
+.threadrow .lab{font-weight:700;flex:none}.threadrow .prev{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.threadrow .when{color:var(--muted);font-size:.76rem;flex:none}
+.bubbles{display:grid;gap:.55rem;max-height:26rem;overflow-y:auto;padding:.4rem .1rem}
+.bubble{max-width:82%;padding:.6rem .8rem;border-radius:14px;background:#101830;border:1px solid var(--line);word-break:break-word;white-space:pre-wrap;line-height:1.5}
+.bubble .who{font-size:.74rem;color:var(--accent);font-weight:700;display:block;margin-bottom:.15rem}
+.bubble .when{font-size:.7rem;color:var(--muted);display:block;margin-top:.25rem}
+.bubble.mine{justify-self:end;background:#0f2e2a;border-color:#14532d;border-bottom-inline-end-radius:4px}
+.bubble.theirs{justify-self:start;border-bottom-inline-start-radius:4px}
+.bubble.owner{border-inline-start:3px solid var(--accent2)}
+.composer{display:flex;gap:.55rem;margin-top:.7rem}.composer textarea{flex:1;height:auto;min-height:2.7rem;margin:0;font-family:inherit;font-size:.92rem;resize:vertical}
+.convhead{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.taskline{border-bottom:1px solid var(--line);padding:.55rem 0;font-size:.9rem}
+.taskline .res{color:var(--muted);white-space:pre-wrap;word-break:break-word}
+@media(max-width:640px){.bubble{max-width:94%}.threadrow .prev{display:none}}
 @media(max-width:640px){.wrap{padding:.8rem .65rem 2.5rem}h1{font-size:1.2rem}
 table,thead,tbody,tr,td{display:block}thead{display:none}tr{border-bottom:1px solid var(--line);padding:.4rem 0}
 td{border:0;padding:.22rem .45rem}.grid{grid-template-columns:1fr}}
@@ -116,8 +135,22 @@ td{border:0;padding:.22rem .45rem}.grid{grid-template-columns:1fr}}
 <section class="card"><h2>Groups</h2><div id="groups"></div>
 <div class="row"><input id="g-name" placeholder="new group"><button onclick="addGroup()">Add group</button></div></section>
 
+<section class="card" id="conv-card" hidden><div class="convhead"><h2 id="conv-title" style="margin:0">Conversation</h2>
+<span class="meta" id="conv-meta"></span><div class="spacer"></div>
+<button class="ghost" onclick="closeConv()">Close</button></div>
+<div class="bubbles" id="conv-bubbles"></div>
+<div class="composer"><textarea id="conv-input" placeholder="Write to this agent as the owner… (Enter to send, Shift+Enter for a new line)"></textarea>
+<button class="primary" onclick="sendOwner()">Send</button></div>
+<h3 style="margin:1.1rem 0 .4rem;font-size:.95rem">This agent's tasks &amp; replies</h3>
+<div id="conv-tasks"></div></section>
+
 <section class="card"><h2>Tasks</h2><div id="tasks"></div></section>
-<section class="card"><h2>Recent messages</h2><div class="feed" id="messages"></div></section>
+<section class="card"><h2>Discussions</h2>
+<div class="row" style="margin:0 0 .8rem"><label style="display:flex;align-items:center;gap:.45rem">Filter by agent
+<select id="thread-filter" onchange="renderThreads()"><option value="">All agents</option></select></label></div>
+<div class="threadlist" id="threads"></div>
+<div id="thread-view" hidden><h3 id="thread-title" style="margin:1rem 0 .3rem;font-size:.98rem"></h3>
+<div class="bubbles" id="thread-bubbles"></div></div></section>
 <section class="card"><h2>Memories</h2><div class="feed" id="memories"></div></section>
 </main>
 </div>
@@ -132,6 +165,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const H={'Content-Type':'application/json'};
 let setupRequired=false,setupCodeRequired=false;
+let lastState=null,convAgent=null,openThread=null;
 async function api(path,opts={}){const r=await fetch(path,{headers:H,...opts});let d={};try{d=await r.json()}catch(e){}
  if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d;}
 function rel(t){if(!t||t.startsWith('0001'))return'never';const s=(Date.now()-new Date(t))/1e3;
@@ -167,7 +201,7 @@ $('auth-form').addEventListener('submit',async e=>{e.preventDefault();$('auth-er
 async function logout(){await api('/admin/logout',{method:'POST',body:'{}'});showAuth(false);}
 
 async function load(){
- const d=await api('/admin/state');
+ const d=await api('/admin/state');lastState=d;
  $('auth').hidden=true;$('app').hidden=false;$('logout').hidden=false;$('refresh').hidden=false;
  const agents=d.agents||[],tasks=d.tasks||[];
  const free=agents.filter(a=>a.state==='free').length,busy=agents.filter(a=>a.state==='busy').length;
@@ -176,13 +210,14 @@ async function load(){
   .map(([n,l])=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
  $('agents').innerHTML=agents.length?agents.map(a=>`<div class="agent">
   <div class="top"><div class="avatar" style="background:${color(a.name)}">${esc(a.name.slice(0,1).toUpperCase())}</div>
-  <span class="name">${esc(a.name)}</span><span class="badge b-${esc(a.role)}">${esc(a.role)}</span></div>
+  <span class="name chatbtn" title="Open conversation" data-act="chat" data-id="${esc(a.id)}" data-name="${esc(a.name)}">${esc(a.name)}</span><span class="badge b-${esc(a.role)}">${esc(a.role)}</span></div>
   <div class="meta"><span class="dot d-${esc(a.state)}"></span>${esc(a.state)} · last seen ${rel(a.last_seen)}<br>
   ${a.general?'general member':esc((a.caps||[]).join(', ')||'no capabilities')} · ${esc(a.env)}
   ${a.current_task?'<br>on: '+esc(a.current_task):''}
   ${a.claim_pending?'<br>claim code pending, expires '+rel(a.claim_expires_at).replace(' ago','')+' from issue':''}</div>
   <div>${(a.groups||[]).map(g=>`<span class="chip">${esc(g)}<button title="Leave group" data-act="leave" data-id="${esc(a.id)}" data-group="${esc(g)}" data-name="${esc(a.name)}">×</button></span>`).join('')||'<span class="meta">no groups</span>'}</div>
-  <div class="row"><button data-act="move" data-id="${esc(a.id)}" data-name="${esc(a.name)}" data-groups="${esc((a.groups||[]).join(', '))}">Move groups</button>
+  <div class="row"><button class="primary" data-act="chat" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Chat</button>
+  <button data-act="move" data-id="${esc(a.id)}" data-name="${esc(a.name)}" data-groups="${esc((a.groups||[]).join(', '))}">Move groups</button>
   <button data-act="rotate" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Rotate token</button>
   ${a.claim_pending?`<button class="danger" data-act="cancelclaim" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Cancel claim code</button>`:''}
   <button class="danger" data-act="remove" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Remove</button></div></div>`).join('')
@@ -195,14 +230,74 @@ async function load(){
   <td>${esc(t.assignee||t.group||'open')}</td><td>${esc(t.claimed_by||'—')}</td>
   <td>${['open','claimed','blocked'].includes(t.state)?`<button data-act="cancel" data-id="${esc(t.id)}" data-title="${esc(t.title)}">Cancel</button>`:''}</td></tr>`).join('')+'</tbody></table>'
   :'<div class="empty">No tasks yet.</div>';
- $('messages').innerHTML=(d.messages||[]).length?(d.messages).map(m=>
-  `<div><span class="who">${esc(m.from)}</span> → ${esc(m.to_agent||m.to_group||'team')}: ${esc(m.body)}</div>`).join('')
-  :'<div class="empty">No messages yet.</div>';
+ const f=$('thread-filter'),cur=f.value,names=agents.map(a=>a.name).join('\u0001');
+ if(f.dataset.names!==names){f.dataset.names=names;
+  f.innerHTML='<option value="">All agents</option>'+agents.map(a=>`<option ${a.name===cur?'selected':''}>${esc(a.name)}</option>`).join('');}
+ renderThreads();
+ if(convAgent)refreshConv(false).catch(()=>{});
+ if(openThread)refreshThread(false).catch(()=>{});
  $('memories').innerHTML=(d.memories||[]).length?(d.memories).map(m=>
   `<div><span class="scope">[${esc(m.scope)}${m.group?':'+esc(m.group):''}]</span> <span class="who">${esc(m.author)}</span>: ${esc(m.text)}
   <button class="danger ghost" data-act="delmem" data-id="${esc(m.id)}">Delete</button></div>`).join('')
   :'<div class="empty">No memories yet.</div>';
 }
+
+function bubble(m){
+ const mine=m.from_owner===true;
+ return `<div class="bubble ${mine?'mine owner':'theirs'}"><span class="who">${mine?'Owner':esc(m.from)}${m.to_agent&&!mine?' → '+esc(m.to_agent):''}${m.to_group?' → group '+esc(m.to_group):''}${m.team?' → team':''}</span>${esc(m.body)}<span class="when">${new Date(m.at).toLocaleString()}</span></div>`;}
+function scrollBubbles(el){el.scrollTop=el.scrollHeight;}
+function setBubbles(el,html,force){
+ const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;
+ const prevTop=el.scrollTop,prevH=el.scrollHeight;
+ if(el.innerHTML===html)return;
+ el.innerHTML=html;
+ if(force||nearBottom)scrollBubbles(el);
+ else el.scrollTop=prevTop+(el.scrollHeight-prevH);}
+async function openConv(id,name){convAgent={id,name};$('conv-card').hidden=false;
+ $('conv-title').textContent='Conversation with '+name;
+ await refreshConv(true);$('conv-card').scrollIntoView({behavior:'smooth',block:'start'});
+ setTimeout(()=>$('conv-input').focus(),250);}
+function closeConv(){convAgent=null;$('conv-card').hidden=true;$('conv-input').value='';}
+async function refreshConv(scroll){
+ if(!convAgent)return;const id=convAgent.id;
+ const d=await api(`/admin/agents/${id}/conversation`);
+ const a=d.agent;$('conv-meta').textContent=a.role+' · '+a.state+' · last seen '+rel(a.last_seen);
+ if(!convAgent||convAgent.id!==id)return;
+ setBubbles($('conv-bubbles'),(d.messages||[]).length?d.messages.map(bubble).join('')
+  :'<div class="empty">No messages yet. Write below — it lands in the agent\'s inbox and wakes it.</div>',scroll);
+ $('conv-tasks').innerHTML=(d.tasks||[]).length?d.tasks.map(t=>`<div class="taskline">
+  <span class="state s-${esc(t.state)}">${esc(t.state)}</span> <b>${esc(t.title)}</b>
+  <span class="meta">by ${esc(t.created_by)}${t.assignee?' · assigned '+esc(t.assignee):''}${t.claimed_by?' · claimed '+esc(t.claimed_by):''} · ${rel(t.updated_at)}</span>
+  ${t.body?`<div class="res">${esc(t.body)}</div>`:''}
+  ${t.result?`<div class="res">Result: ${esc(t.result)}</div>`:''}
+  ${(t.replies||[]).map(r=>`<div class="res">↳ <b>${esc(r.from)}</b> (${new Date(r.at).toLocaleString()}): ${esc(r.body)}</div>`).join('')}
+  </div>`).join(''):'<div class="empty">No tasks for this agent yet.</div>';}
+let sending=false;
+async function sendOwner(){if(!convAgent||sending)return;const v=$('conv-input').value.trim();if(!v)return;
+ sending=true;try{await api(`/admin/agents/${convAgent.id}/message`,{method:'POST',body:JSON.stringify({body:v})});
+ $('conv-input').value='';toast('Sent to '+convAgent.name+'.');await refreshConv(true);load().catch(()=>{});}
+ catch(e){fail(e);}finally{sending=false;}}
+$('conv-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendOwner();}});
+function renderThreads(){
+ const all=(lastState&&lastState.threads)||[],f=$('thread-filter').value;
+ const agents=(lastState&&lastState.agents)||[];
+ const me=agents.find(a=>a.name===f);
+ const list=all.filter(t=>!f||(t.participants||[]).includes(f)||t.team||(me&&t.group&&(me.groups||[]).includes(t.group)));
+ $('threads').innerHTML=list.length?list.map(t=>`<button class="threadrow ${openThread===t.thread_id?'sel':''}" data-thread="${esc(t.thread_id)}" data-label="${esc(t.label)}">
+  <span class="lab">${esc(t.label)}</span><span class="prev">${esc(t.last_from)}: ${esc(t.last_body)}</span>
+  <span class="when">${t.count} msg · ${rel(t.last_at)}</span></button>`).join('')
+  :'<div class="empty">No discussions yet.</div>';}
+async function refreshThread(scroll){
+ if(!openThread)return;const id=openThread;
+ const d=await api(`/admin/threads/${encodeURIComponent(id)}`);
+ if(openThread!==id)return;
+ setBubbles($('thread-bubbles'),(d.messages||[]).map(bubble).join(''),scroll);}
+async function openDiscussion(id,label){
+ if(openThread===id){openThread=null;$('thread-view').hidden=true;renderThreads();return;}
+ openThread=id;$('thread-view').hidden=false;$('thread-title').textContent=label;renderThreads();
+ try{await refreshThread(true);}catch(e){fail(e);}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-thread]');
+ if(b)openDiscussion(b.dataset.thread,b.dataset.label);});
 
 function toast(msg,kind='ok'){const t=document.createElement('div');t.className='toast '+kind;t.textContent=msg;
  $('toasts').appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity .3s';
@@ -270,7 +365,7 @@ async function delMem(id){if(!await confirmBox('Delete memory','Delete this memo
  try{await api(`/admin/memory/${id}`,{method:'DELETE'});toast('Memory deleted.');load();}catch(e){fail(e);}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
  const{id,name,group}=b.dataset;
- ({move:()=>moveAgent(id,b.dataset.groups,name),rotate:()=>rotateAgent(id,name),remove:()=>removeAgent(id,name),cancelclaim:()=>cancelClaimCard(id,name),
+ ({chat:()=>openConv(id,name),move:()=>moveAgent(id,b.dataset.groups,name),rotate:()=>rotateAgent(id,name),remove:()=>removeAgent(id,name),cancelclaim:()=>cancelClaimCard(id,name),
    leave:()=>leaveGroup(id,group,name),cancel:()=>cancelTask(id,b.dataset.title),delmem:()=>delMem(id)})[b.dataset.act]?.();});
 boot();setInterval(()=>{if(!$('app').hidden)load().catch(()=>{});},15000);
 </script>

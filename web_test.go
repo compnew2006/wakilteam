@@ -18,6 +18,13 @@ func TestWebPageHasNoBrowserDialogs(t *testing.T) {
 			t.Fatalf("in-page popup piece missing from web.html: %s", want)
 		}
 	}
+	for _, want := range []string{`id="conv-card"`, `id="conv-input"`, "openConv", "sendOwner",
+		"Discussions", `id="threads"`, `id="thread-filter"`, "renderThreads", "openDiscussion",
+		"conv-tasks"} {
+		if !strings.Contains(string(controlPage), want) {
+			t.Fatalf("conversation/discussion piece missing from web.html: %s", want)
+		}
+	}
 	page := string(controlPage)
 	if strings.Index(page, `id="overlay"`) > strings.Index(page, "<script>") {
 		t.Fatal("modal markup must precede the script in web.html")

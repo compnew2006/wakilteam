@@ -119,6 +119,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /admin/state", s.handleAdminState)
 	mux.HandleFunc("POST /admin/agents", s.handleAdminAddAgent)
 	mux.HandleFunc("POST /admin/agents/{id}/{action}", s.handleAdminAgentAction)
+	mux.HandleFunc("GET /admin/agents/{id}/conversation", s.handleAdminConversation)
+	mux.HandleFunc("POST /admin/agents/{id}/message", s.handleAdminOwnerMessage)
+	mux.HandleFunc("GET /admin/threads", s.handleAdminThreads)
+	mux.HandleFunc("GET /admin/threads/{id}", s.handleAdminThread)
 	mux.HandleFunc("POST /admin/groups", s.handleAdminAddGroup)
 	mux.HandleFunc("POST /admin/tasks/{id}/cancel", s.handleAdminCancelTask)
 	mux.HandleFunc("DELETE /admin/memory/{id}", s.handleAdminDeleteMemory)
@@ -130,7 +134,11 @@ func (s *Server) handleInbox(w http.ResponseWriter, r *http.Request) {
 	if a == nil {
 		return
 	}
-	writeJSON(w, 200, map[string]any{"tasks": s.store.Inbox(a)})
+	msgs := s.store.MessagesFor(a)
+	if len(msgs) > 100 {
+		msgs = msgs[len(msgs)-100:]
+	}
+	writeJSON(w, 200, map[string]any{"tasks": s.store.Inbox(a), "messages": msgs})
 }
 
 func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
