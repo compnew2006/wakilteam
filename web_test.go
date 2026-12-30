@@ -71,6 +71,26 @@ func TestWebPageHasNoBrowserDialogs(t *testing.T) {
 			t.Fatalf("duplicated/long manage piece must be gone from web.html: %s", gone)
 		}
 	}
+	// @ mention picker in the owner composer: search while typing,
+	// arrows/Enter/Escape, tap to pick, inserted as @name.
+	for _, want := range []string{`id="mention-pop"`, "mentionQuery", "renderMentions",
+		"pickMention", "closeMentions", "ArrowDown", "ArrowUp", "Escape",
+		"data-mention", "mentionHtml", "type @ to mention an agent",
+		".mentionpop{", ".mentionrow.sel{"} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("mention picker piece missing from web.html: %s", want)
+		}
+	}
+	// Add task: owner picks executors and a supervisor by tapping
+	// names in an in-page form; Tasks shows supervisor + part states.
+	for _, want := range []string{"+ Add task", "addTask", `id="m-task-wrap"`,
+		`id="m-task-title"`, `id="m-task-execs"`, `id="m-task-sup"`,
+		"Executors — tap to select", "Supervisor — coordinates",
+		"api('/admin/tasks'", "<th>Supervisor</th>", "<th>Executors</th>"} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("add-task piece missing from web.html: %s", want)
+		}
+	}
 	if strings.Index(page, `id="overlay"`) > strings.Index(page, "<script>") {
 		t.Fatal("modal markup must precede the script in web.html")
 	}

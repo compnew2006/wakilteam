@@ -129,6 +129,9 @@ border:1px solid var(--line);border-radius:14px;padding:var(--s5);box-shadow:var
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 .modal h3{margin:0 0 var(--s2);font-size:1.08rem}.modal p{color:var(--muted);line-height:1.55;margin:0 0 var(--s4);overflow-wrap:anywhere}
 .modal input{width:100%}
+.modal textarea{width:100%}
+.modal .picklabel{font-size:.82rem;font-weight:700;margin:.7rem 0 .35rem}
+.modal{width:min(30rem,100%)}
 .modal .row{justify-content:flex-end;margin-top:var(--s4)}
 .modal button{padding:.6rem 1.05rem}
 button.danger-solid{background:var(--danger);color:#fff;font-weight:600;border:0}
@@ -154,6 +157,17 @@ overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.55;text-align:start}
 .bubble.mine{justify-self:end;background:var(--bubble-out);border-bottom-inline-end-radius:4px}
 .bubble.theirs{justify-self:start;border-bottom-inline-start-radius:4px}
 .composer{display:flex;gap:var(--s2);margin-top:var(--s3)}
+.composerwrap{position:relative;flex:1 1 auto;min-width:0;display:flex}
+.composerwrap textarea{flex:1 1 auto}
+.mentionpop{position:absolute;inset-inline:0;bottom:calc(100% + .4rem);z-index:30;background:#ffffff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(11,20,26,.22);overflow:hidden;max-height:min(16rem,50dvh);overflow-y:auto}
+.mentionpop[hidden]{display:none}
+.mentionrow{display:flex;align-items:center;gap:.6rem;width:100%;text-align:start;background:none;border:0;border-radius:0;padding:.55rem .8rem;cursor:pointer;min-height:2.75rem;color:var(--text)}
+.mentionrow .avatar{width:2rem;height:2rem;font-size:.85rem;flex:none}
+.mentionrow .mn{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mentionrow .ms{color:var(--muted);font-size:.78rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mentionrow.sel{background:#f0f2f5;box-shadow:inset 3px 0 0 var(--accent)}
+.mentionhead{padding:.45rem .8rem .2rem;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.mention{color:#00695c;font-weight:700;background:rgba(0,128,105,.12);border-radius:4px;padding:0 .15rem}
 .composer textarea{flex:1 1 auto;min-width:0;width:auto;height:auto;min-height:2.8rem;margin:0;font-size:.94rem;resize:vertical}
 .composer button{align-self:flex-end;min-height:2.8rem;padding-inline:1.2rem}
 .convhead{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-bottom:var(--s2)}
@@ -180,7 +194,7 @@ h1{min-width:0;overflow-wrap:anywhere}.spacer{min-width:0}
 .agent .row button{flex:0 1 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .side-stack{display:grid;gap:var(--s5);align-content:start}
 .side-stack>div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:var(--s4)}
-table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-child(3),td:nth-child(3),th:nth-child(4),td:nth-child(4){width:20%}th:nth-child(5),td:nth-child(5){width:6rem}
+table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-child(3),td:nth-child(3){width:16%}th:nth-child(4),td:nth-child(4){width:28%}th:nth-child(5),td:nth-child(5){width:6rem}
 @media(max-width:420px){
  header{gap:var(--s2)}h1{font-size:1.05rem}.logo{width:2.1rem;height:2.1rem}
  header>button{padding:.45rem .6rem;font-size:.82rem}
@@ -255,7 +269,7 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 <span class="meta" id="conv-meta" style="margin:0"></span></div>
 <div class="winbody"><div class="bubbles" id="conv-bubbles"><div class="empty">Pick an agent, then a chat.</div></div>
 <div class="composer" id="conv-composer"><button class="ghost" title="Attach a file up to 100MB" onclick="document.getElementById('conv-file').click()">📎</button>
-<input type="file" id="conv-file" hidden onchange="sendFile(this)"><textarea id="conv-input" placeholder="Write to this agent as the owner… (Enter to send, Shift+Enter for a new line)"></textarea>
+<input type="file" id="conv-file" hidden onchange="sendFile(this)"><div class="composerwrap"><div class="mentionpop" id="mention-pop" role="listbox" aria-label="Mention an agent" hidden></div><textarea id="conv-input" placeholder="Write to this agent as the owner… type @ to mention an agent (Enter to send, Shift+Enter for a new line)" aria-expanded="false" aria-controls="mention-pop"></textarea></div>
 <button class="primary" onclick="sendOwner()">Send</button></div>
 <div class="meta" id="conv-readonly" hidden>Discussion between agents — read only here. Write to the agent in its Owner chat.</div></div>
 <div class="wintasks"><h3 style="margin:.4rem 0;font-size:.92rem">Files</h3><div id="conv-files"></div>
@@ -272,7 +286,7 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 </section>
 
 <section class="card" id="tasks-card" tabindex="-1"><div class="sechead"><h2>Tasks</h2><span class="count" id="tasks-count"></span>
-<span class="hint">blocked &amp; open first</span></div><div id="tasks"></div></section>
+<span class="hint">blocked &amp; open first</span><div class="spacer"></div><button class="primary" onclick="addTask()">+ Add task</button></div><div id="tasks"></div></section>
 
 <section class="card" id="manage-card" tabindex="-1"><details class="manage" id="manage">
 <summary>Manage team</summary>
@@ -310,6 +324,12 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 <input id="m-input" hidden>
 <div id="m-groups-wrap" hidden><div class="grouppick" id="m-groups" role="group" aria-label="Groups"></div>
 <div class="pickrow"><input id="m-group-new" placeholder="new group name"><button type="button" id="m-group-add">+ New group</button></div></div>
+<div id="m-task-wrap" hidden>
+<label class="picklabel" for="m-task-title">Title</label><input id="m-task-title" placeholder="What needs doing?">
+<label class="picklabel" for="m-task-body">Description</label><textarea id="m-task-body" rows="3" placeholder="Details, links, what done looks like…"></textarea>
+<div class="picklabel">Executors — tap to select</div><div class="grouppick" id="m-task-execs" role="group" aria-label="Executors"></div>
+<div class="picklabel">Supervisor — coordinates with you and the executors</div><div class="grouppick" id="m-task-sup" role="group" aria-label="Supervisor"></div>
+</div>
 <div class="row"><button id="m-cancel" class="ghost">Cancel</button><button id="m-ok" class="primary">OK</button></div>
 </div></div>
 <script>
@@ -383,11 +403,11 @@ async function load(){
   :'<div class="empty" style="padding:1rem">No agents yet. Add your maestro first, then members.</div>';
  const rank={blocked:0,claimed:1,open:2,failed:3,done:4,cancelled:5};
  tasks.sort((x,y)=>(rank[x.state]??9)-(rank[y.state]??9));
- $('tasks').innerHTML=tasks.length?'<table><thead><tr><th>Title</th><th>State</th><th>Assignee</th><th>Claimed by</th><th></th></tr></thead><tbody>'+
+ $('tasks').innerHTML=tasks.length?'<table><thead><tr><th>Title</th><th>State</th><th>Supervisor</th><th>Executors</th><th></th></tr></thead><tbody>'+
   tasks.map(t=>`<tr><td dir="auto">${esc(t.title)}</td><td class="state s-${esc(t.state)}" data-label="State">${esc(t.state)}</td>
-  <td data-label="Assignee">${esc(t.assignee||t.group||'open')}</td><td data-label="Claimed by">${esc(t.claimed_by||'—')}</td>
+  <td data-label="Supervisor" dir="auto">${esc(t.supervisor||'—')}</td><td data-label="Executors" dir="auto">${t.parts&&t.parts.length?t.parts.map(p=>esc(p.executor)+' · '+esc(p.state)).join('<br>'):esc(t.assignee||t.claimed_by||t.group||'open')}</td>
   <td>${['open','claimed','blocked'].includes(t.state)?`<button data-act="cancel" data-id="${esc(t.id)}" data-title="${esc(t.title)}">Cancel</button>`:''}</td></tr>`).join('')+'</tbody></table>'
-  :'<div class="empty">No tasks yet.</div>';
+  :'<div class="empty">No tasks yet. Add one with the Add task button.</div>';
  renderAddGroups();
  renderThreads();renderFiles();renderVideos();
  if(selChat==='owner'&&convAgent)refreshConv(false).catch(()=>{});
@@ -398,9 +418,13 @@ async function load(){
   :'<div class="empty">No memories yet.</div>';
 }
 
+function mentionHtml(m){let h=esc(m.body);
+ for(const n of (m.mentions||[])){const e=esc('@'+n).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  h=h.replace(new RegExp(e+'(?![\\p{L}\\p{N}_-])','giu'),x=>'<span class="mention">'+x+'</span>');}
+ return h;}
 function bubble(m){
  const mine=m.from_owner===true;
- return `<div class="bubble ${mine?'mine owner':'theirs'}" dir="auto"><span class="who">${mine?'Owner':esc(m.from)}${m.to_agent&&!mine?' → '+esc(m.to_agent):''}${m.to_group?' → group '+esc(m.to_group):''}${m.team?' → team':''}</span>${esc(m.body)}<span class="when">${new Date(m.at).toLocaleString()}</span></div>`;}
+ return `<div class="bubble ${mine?'mine owner':'theirs'}" dir="auto"><span class="who">${mine?'Owner':esc(m.from)}${m.to_agent&&!mine?' → '+esc(m.to_agent):''}${m.to_group?' → group '+esc(m.to_group):''}${m.team?' → team':''}</span>${mentionHtml(m)}<span class="when">${new Date(m.at).toLocaleString()}</span></div>`;}
 function scrollBubbles(el){el.scrollTop=el.scrollHeight;}
 function setBubbles(el,html,force){
  const nearBottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;
@@ -430,7 +454,7 @@ async function refreshConv(scroll){
   :'<div class="empty">No messages yet. Write below — it lands in the agent\'s inbox and reaches it at its next check-in (about 5 minutes on Instinct).</div>',scroll);
  $('conv-tasks').innerHTML=(d.tasks||[]).length?d.tasks.map(t=>`<div class="taskline">
   <span class="state s-${esc(t.state)}">${esc(t.state)}</span> <b>${esc(t.title)}</b>
-  <span class="meta">by ${esc(t.created_by)}${t.assignee?' · assigned '+esc(t.assignee):''}${t.claimed_by?' · claimed '+esc(t.claimed_by):''} · ${rel(t.updated_at)}</span>
+  <span class="meta">by ${esc(t.created_by)}${t.supervisor?' · supervisor '+esc(t.supervisor):''}${t.parts&&t.parts.length?' · '+t.parts.map(p=>esc(p.executor)+' '+esc(p.state)).join(', '):''}${t.assignee?' · assigned '+esc(t.assignee):''}${t.claimed_by?' · claimed '+esc(t.claimed_by):''} · ${rel(t.updated_at)}</span>
   ${t.body?`<div class="res">${esc(t.body)}</div>`:''}
   ${t.result?`<div class="res">Result: ${esc(t.result)}</div>`:''}
   ${(t.replies||[]).map(r=>`<div class="res">↳ <b>${esc(r.from)}</b> (${new Date(r.at).toLocaleString()}): ${esc(r.body)}</div>`).join('')}
@@ -438,9 +462,52 @@ async function refreshConv(scroll){
 let sending=false;
 async function sendOwner(){if(!convAgent||sending)return;const v=$('conv-input').value.trim();if(!v)return;
  sending=true;try{await api(`/admin/agents/${convAgent.id}/message`,{method:'POST',body:JSON.stringify({body:v})});
- $('conv-input').value='';toast('Sent to '+convAgent.name+'.');await refreshConv(true);load().catch(()=>{});}
+ $('conv-input').value='';mentionDismissed=-1;closeMentions();toast('Sent to '+convAgent.name+'.');await refreshConv(true);load().catch(()=>{});}
  catch(e){fail(e);}finally{sending=false;}}
-$('conv-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendOwner();}});
+let mentionState=null,mentionDismissed=-1;
+function mentionQuery(){const ta=$('conv-input');const upto=ta.value.slice(0,ta.selectionStart);
+ const m=upto.match(/(^|[\s(,;:"'])@([^\s@]*)$/);if(!m)return null;
+ return{start:upto.length-m[2].length-1,query:m[2]};}
+function closeMentions(){mentionState=null;const pop=$('mention-pop');pop.hidden=true;pop.innerHTML='';
+ $('conv-input').setAttribute('aria-expanded','false');}
+function renderMentions(){const pop=$('mention-pop');if(!mentionState){closeMentions();return;}
+ const q=mentionState.query.toLowerCase();
+ const list=((lastState&&lastState.agents)||[]).filter(a=>a.name.toLowerCase().includes(q));
+ if(!list.length){closeMentions();return;}
+ mentionState.list=list;mentionState.sel=Math.min(mentionState.sel,list.length-1);
+ pop.innerHTML='<div class="mentionhead">Mention an agent</div>'+list.map((a,i)=>
+  `<button type="button" class="mentionrow ${i===mentionState.sel?'sel':''}" role="option" aria-selected="${i===mentionState.sel}" data-mention="${esc(a.name)}">
+   <span class="avatar" style="background:${color(a.name)}">${esc(a.name.slice(0,1).toUpperCase())}</span>
+   <span style="min-width:0"><span class="mn" dir="auto">@${esc(a.name)}</span><br><span class="ms">${esc(a.role)} · ${esc(a.state)}${a.general?' · general':(a.caps&&a.caps.length?' · '+esc(a.caps.join(', ')):'')}</span></span></button>`).join('');
+ pop.hidden=false;$('conv-input').setAttribute('aria-expanded','true');
+ const sel=pop.querySelector('.mentionrow.sel');if(sel)sel.scrollIntoView({block:'nearest'});}
+function updateMentions(){const mq=mentionQuery();
+ if(!mq){mentionDismissed=-1;closeMentions();return;}
+ if(mq.start===mentionDismissed){closeMentions();return;}
+ if(!mentionState||mentionState.start!==mq.start)mentionState={start:mq.start,query:mq.query,sel:0,list:[]};
+ else mentionState.query=mq.query;
+ renderMentions();}
+function pickMention(name){const ta=$('conv-input');if(!mentionState)return;
+ const end=ta.selectionStart;const insert='@'+name+' ';
+ ta.value=ta.value.slice(0,mentionState.start)+insert+ta.value.slice(end);
+ const caret=mentionState.start+insert.length;closeMentions();
+ ta.focus();ta.setSelectionRange(caret,caret);}
+$('mention-pop').addEventListener('mousedown',e=>{const b=e.target.closest('[data-mention]');
+ if(b){e.preventDefault();pickMention(b.dataset.mention);}});
+$('mention-pop').addEventListener('mousemove',e=>{const b=e.target.closest('[data-mention]');
+ if(b&&mentionState){const i=mentionState.list.findIndex(a=>a.name===b.dataset.mention);
+  if(i>=0&&i!==mentionState.sel){mentionState.sel=i;renderMentions();}}});
+$('conv-input').addEventListener('input',updateMentions);
+$('conv-input').addEventListener('click',updateMentions);
+$('conv-input').addEventListener('blur',()=>setTimeout(closeMentions,120));
+$('conv-input').addEventListener('keydown',e=>{
+ if(mentionState&&!$('mention-pop').hidden){
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();
+   const n=mentionState.list.length;if(n){mentionState.sel=(mentionState.sel+(e.key==='ArrowDown'?1:-1)+n)%n;renderMentions();}return;}
+  if((e.key==='Enter'||e.key==='Tab')&&!e.shiftKey&&!e.isComposing){e.preventDefault();
+   const a=mentionState.list[mentionState.sel];if(a)pickMention(a.name);return;}
+  if(e.key==='Escape'){e.preventDefault();mentionDismissed=mentionState.start;closeMentions();return;}}
+ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendOwner();}});
 function agentThreads(){
  const all=(lastState&&lastState.threads)||[],agents=(lastState&&lastState.agents)||[];
  if(!selAgent)return all;
@@ -563,10 +630,10 @@ function toast(msg,kind='ok'){const t=document.createElement('div');t.className=
  setTimeout(()=>t.remove(),320);},kind==='err'?6000:3500);}
 const fail=e=>toast(e.message,'err');
 let modalResolve=null,modalReturnFocus=null;
-function closeModal(v){$('overlay').hidden=true;const r=modalResolve;modalResolve=null;
+function closeModal(v){$('overlay').hidden=true;modalTask=null;const r=modalResolve;modalResolve=null;
  if(modalReturnFocus&&document.contains(modalReturnFocus))modalReturnFocus.focus();modalReturnFocus=null;if(r)r(v);}
-let modalGroups=null;
-function openModal({title,text,ok='OK',danger=false,input=null,placeholder='',groups=null}){
+let modalGroups=null,modalTask=null;
+function openModal({title,text,ok='OK',danger=false,input=null,placeholder='',groups=null,task=false}){
  return new Promise(res=>{if(modalResolve)closeModal(input===null?false:null);
   modalResolve=res;modalReturnFocus=document.activeElement;$('m-title').textContent=title;$('m-text').textContent=text;
   const inp=$('m-input');inp.hidden=input===null;inp.value=input??'';inp.placeholder=placeholder;
@@ -579,18 +646,42 @@ function openModal({title,text,ok='OK',danger=false,input=null,placeholder='',gr
     modalGroups.add(g);modalKnown.add(g);$('m-group-new').value='';draw();};
    $('m-group-add').onclick=addM;
    $('m-group-new').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addM();}};}
+  modalTask=task?{execs:new Set(),supervisor:''}:null;
+  $('m-task-wrap').hidden=!task;
+  if(task){$('m-task-title').value='';$('m-task-body').value='';
+   const names=((lastState&&lastState.agents)||[]).map(a=>a.name);
+   const drawExecs=()=>renderGroupPick($('m-task-execs'),names,modalTask.execs,
+    n=>{modalTask.execs.has(n)?modalTask.execs.delete(n):modalTask.execs.add(n);drawExecs();});
+   const drawSup=()=>renderGroupPick($('m-task-sup'),names,new Set(modalTask.supervisor?[modalTask.supervisor]:[]),
+    n=>{modalTask.supervisor=modalTask.supervisor===n?'':n;drawSup();});
+   drawExecs();drawSup();}
   const b=$('m-ok');b.textContent=ok;b.className=danger?'danger-solid':'primary';
-  $('overlay').hidden=false;setTimeout(()=>(input!==null?inp:groups?($('m-groups').querySelector('button')||b):danger?$('m-cancel'):b).focus(),30);});}
+  $('overlay').hidden=false;setTimeout(()=>(task?$('m-task-title'):input!==null?inp:groups?($('m-groups').querySelector('button')||b):danger?$('m-cancel'):b).focus(),30);});}
 const confirmBox=(title,text,ok='Confirm')=>openModal({title,text,ok,danger:true});
-$('m-ok').addEventListener('click',()=>closeModal(modalGroups?[...modalGroups]:$('m-input').hidden?true:$('m-input').value));
-$('m-cancel').addEventListener('click',()=>closeModal(modalGroups||!$('m-input').hidden?null:false));
+async function addTask(){
+ if(!((lastState&&lastState.agents)||[]).length){toast('Add an agent first.','err');return;}
+ const t=await openModal({title:'Add task',ok:'Create task',task:true,
+  text:'Pick the executors and the supervisor who coordinates with you and them and collects their results.'});
+ if(!t)return;
+ try{await api('/admin/tasks',{method:'POST',body:JSON.stringify(t)});
+  toast('Task created — executors and supervisor notified.');load();}
+ catch(e){fail(e);}}
+function modalCancelValue(){return modalTask||modalGroups||!$('m-input').hidden?null:false;}
+$('m-ok').addEventListener('click',()=>{
+ if(modalTask){const title=$('m-task-title').value.trim();
+  if(!title){toast('Give the task a title.','err');$('m-task-title').focus();return;}
+  if(!modalTask.execs.size){toast('Pick at least one executor.','err');return;}
+  if(!modalTask.supervisor){toast('Pick a supervisor.','err');return;}
+  closeModal({title,body:$('m-task-body').value.trim(),executors:[...modalTask.execs],supervisor:modalTask.supervisor});return;}
+ closeModal(modalGroups?[...modalGroups]:$('m-input').hidden?true:$('m-input').value);});
+$('m-cancel').addEventListener('click',()=>closeModal(modalCancelValue()));
 let overlayDown=false;
 $('overlay').addEventListener('mousedown',e=>{overlayDown=e.target===$('overlay');});
-$('overlay').addEventListener('click',e=>{if(overlayDown&&e.target===$('overlay'))closeModal(modalGroups||!$('m-input').hidden?null:false);overlayDown=false;});
+$('overlay').addEventListener('click',e=>{if(overlayDown&&e.target===$('overlay'))closeModal(modalCancelValue());overlayDown=false;});
 document.addEventListener('keydown',e=>{if($('overlay').hidden)return;
- if(e.key==='Escape')closeModal(modalGroups||!$('m-input').hidden?null:false);
+ if(e.key==='Escape')closeModal(modalCancelValue());
  if(e.key==='Enter'&&document.activeElement===$('m-input'))closeModal($('m-input').value);
- if(e.key==='Tab'){const els=[...$('overlay').querySelectorAll('input,button')].filter(el=>!el.hidden&&el.offsetParent!==null);
+ if(e.key==='Tab'){const els=[...$('overlay').querySelectorAll('input,textarea,button')].filter(el=>!el.hidden&&el.offsetParent!==null);
   const i=els.indexOf(document.activeElement);
   if(e.shiftKey&&(i<=0)){e.preventDefault();els[els.length-1].focus();}
   else if(!e.shiftKey&&(i===els.length-1||i<0)){e.preventDefault();els[0].focus();}}});

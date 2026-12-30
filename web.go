@@ -118,6 +118,7 @@ func (s *Server) handleAdminAgentAction(w http.ResponseWriter, r *http.Request) 
 			writeErr(w, 400, err)
 			return
 		}
+		wakeAgents(s.store.Agents(), "agent_removed", id)
 	case "rotate": // old token dies now; prompt carries a claim code
 		code, err := s.store.RotateTokenEnv(id, in.Env)
 		if err != nil {
@@ -167,6 +168,32 @@ func (s *Server) handleAdminAddGroup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 201, map[string]string{"status": "ok"})
 }
 
+// handleAdminCreateTask: the owner adds a task from the Tasks
+// section, naming executors and the supervisor who coordinates with
+// the owner and the executors and collects their results.
+func (s *Server) handleAdminCreateTask(w http.ResponseWriter, r *http.Request) {
+	if !s.authAdmin(w, r) {
+		return
+	}
+	var in struct {
+		Title      string   `json:"title"`
+		Body       string   `json:"body"`
+		Executors  []string `json:"executors"`
+		Supervisor string   `json:"supervisor"`
+	}
+	if err := decode(r, &in); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	t, err := s.store.CreateOwnerTask(in.Title, in.Body, in.Executors, in.Supervisor)
+	if err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	wakeAgents(s.store.targetsForTask(t), "task", t.ID)
+	writeJSON(w, 201, t)
+}
+
 func (s *Server) handleAdminCancelTask(w http.ResponseWriter, r *http.Request) {
 	if !s.authAdmin(w, r) {
 		return
@@ -175,6 +202,7 @@ func (s *Server) handleAdminCancelTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err)
 		return
 	}
+	wakeAgents(s.store.taskParticipants(r.PathValue("id"), ""), "task_cancelled", r.PathValue("id"))
 	writeJSON(w, 200, map[string]string{"status": "ok"})
 }
 

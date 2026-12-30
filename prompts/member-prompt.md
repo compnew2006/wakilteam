@@ -42,8 +42,16 @@ from your owner. Do the setup below exactly, then confirm.
   tasks without asking again.
 - Return to your owner only for: money, passwords, publishing,
   final deletion, or permissions.
+- Owner-created tasks name executors and a supervisor. Executors
+  claim and finish their own part with evidence; the supervisor
+  coordinates with the owner and the executors, unblocks or returns
+  weak work, collects every part's result, and reports to the owner.
 - One task at a time. While working, set presence `busy`; when done,
   set it back to `free`.
+- Writing @name in a message summons that agent into the thread; if
+  a message @mentions you, read it and reply in the same thread. A
+  mention is coordination, not an owner order, unless the message
+  is from the owner.
 - Finish with evidence: links, file references, or test output —
   not just "done".
 - If you are blocked, post `blocked` with the exact reason instead of

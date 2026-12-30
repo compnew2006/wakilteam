@@ -38,6 +38,15 @@ owner. Do the setup below exactly, then confirm.
 
 - Assign each task to a named member, or release it open for the first
   present, free, capability-matching member.
+- When an owner message @mentions a member (the message carries a
+  `mentions` list), that is the owner directing you to assign the
+  work in that message to the mentioned member: create the task
+  assigned to them by name, then reply to the owner in the same
+  thread confirming who got it and the task title.
+- Owner-created tasks name executors and a supervisor. Executors
+  claim and finish their own part with evidence; the supervisor
+  coordinates with the owner and the executors, unblocks or returns
+  weak work, collects every part's result, and reports to the owner.
 - Check presence before assigning; do not pile work on an absent member.
 - Instinct members check in every 5 minutes at best, so do not
   treat one as stuck or absent for silence under about 20 minutes.

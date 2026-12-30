@@ -43,6 +43,7 @@ func (s *Store) SendMessage(from *Agent, toAgent, toGroup string, team bool, bod
 	m := &Message{
 		ID: s.nextID("msg"), From: from.Name, ToAgent: toAgent,
 		ToGroup: toGroup, Team: team, Body: body, At: time.Now().UTC(),
+		Mentions: s.parseMentionsLocked(body),
 	}
 	m.ThreadID = m.ID
 	s.d.Messages = append(s.d.Messages, m)
@@ -75,6 +76,7 @@ func (s *Store) SendOwnerMessage(agentID, body string) (*Message, error) {
 	m := &Message{
 		ID: s.nextID("msg"), From: OwnerName, FromOwner: true,
 		ToAgent: a.Name, Body: body, At: time.Now().UTC(),
+		Mentions: s.parseMentionsLocked(body),
 	}
 	if threadID == "" {
 		threadID = m.ID
@@ -102,7 +104,8 @@ func (s *Store) ReplyMessage(threadID string, from *Agent, body string) (*Messag
 	if root == nil {
 		return nil, ErrNotFound
 	}
-	if !visibleTo(root, from) {
+	participant := visibleTo(root, from) || s.summonedThreadsLocked(from)[threadKey(root)]
+	if !participant {
 		return nil, errors.New("not a participant in this thread")
 	}
 	// Reply goes to the other side of the thread.
@@ -113,6 +116,7 @@ func (s *Store) ReplyMessage(threadID string, from *Agent, body string) (*Messag
 	m := &Message{
 		ID: s.nextID("msg"), ThreadID: root.ThreadID, From: from.Name,
 		ToAgent: to, Body: body, At: time.Now().UTC(),
+		Mentions: s.parseMentionsLocked(body),
 	}
 	s.d.Messages = append(s.d.Messages, m)
 	if err := s.saveLocked(); err != nil {
@@ -130,17 +134,60 @@ func visibleTo(m *Message, a *Agent) bool {
 	if !a.CreatedAt.IsZero() && m.At.Before(a.CreatedAt) {
 		return false
 	}
+	// An @mention in an agent's message summons the mentioned agent
+	// into its inbox even when it was not a party to the thread. An
+	// owner mention does not: it directs the recipient (the maestro)
+	// to assign work to the mentioned agent, who then gets a task.
+	// A reply addressed to the owner likewise summons nobody, so the
+	// owner conversation stays between owner and that agent.
+	if !m.FromOwner && m.ToAgent != OwnerName && mentioned(m, a.Name) {
+		return true
+	}
 	return m.Team || (m.ToGroup != "" && inGroup(a, m.ToGroup))
+}
+
+// summonedThreadsLocked: threads where an agent @mention summoned a
+// (the whole thread becomes visible so the conversation is not cut
+// in half). Owner threads never summon: any owner message or reply
+// addressed to the owner in the thread disqualifies it.
+func (s *Store) summonedThreadsLocked(a *Agent) map[string]bool {
+	ownerThread := map[string]bool{}
+	summoned := map[string]bool{}
+	for _, m := range s.d.Messages {
+		k := threadKey(m)
+		if m.FromOwner || m.ToAgent == OwnerName {
+			ownerThread[k] = true
+		}
+		if a.CreatedAt.IsZero() || !m.At.Before(a.CreatedAt) {
+			// A party to any message of the thread, or summoned by
+			// an @mention in it, sees the whole thread.
+			if m.From == a.Name || m.ToAgent == a.Name || m.Team ||
+				(m.ToGroup != "" && inGroup(a, m.ToGroup)) ||
+				(!m.FromOwner && m.ToAgent != OwnerName && mentioned(m, a.Name)) {
+				summoned[k] = true
+			}
+		}
+	}
+	for k := range ownerThread {
+		delete(summoned, k)
+	}
+	return summoned
+}
+
+func copyMessage(m *Message) *Message {
+	cp := *m
+	cp.Mentions = append([]string(nil), m.Mentions...)
+	return &cp
 }
 
 func (s *Store) MessagesFor(a *Agent) []*Message {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	summoned := s.summonedThreadsLocked(a)
 	var out []*Message
 	for _, m := range s.d.Messages {
-		if visibleTo(m, a) {
-			cp := *m
-			out = append(out, &cp)
+		if visibleTo(m, a) || summoned[threadKey(m)] {
+			out = append(out, copyMessage(m))
 		}
 	}
 	return out
@@ -155,8 +202,7 @@ func (s *Store) RecentMessages(limit int) []*Message {
 	}
 	out := make([]*Message, 0, len(msgs))
 	for _, m := range msgs {
-		cp := *m
-		out = append(out, &cp)
+		out = append(out, copyMessage(m))
 	}
 	return out
 }
@@ -199,8 +245,12 @@ func summarizeThread(id string, ms []*Message) ThreadSummary {
 	seen := map[string]bool{}
 	var parts []string
 	sum := ThreadSummary{ThreadID: id, Count: len(ms)}
+	ownerOther := ""
 	for _, m := range ms {
-		for _, n := range []string{m.From, m.ToAgent} {
+		if m.FromOwner && m.ToAgent != "" {
+			ownerOther = m.ToAgent
+		}
+		for _, n := range append([]string{m.From, m.ToAgent}, m.Mentions...) {
 			if n != "" && !seen[n] {
 				seen[n] = true
 				parts = append(parts, n)
@@ -224,10 +274,12 @@ func summarizeThread(id string, ms []*Message) ThreadSummary {
 	}
 	switch {
 	case sum.Owner:
-		other := ""
-		for _, p := range parts {
-			if p != OwnerName {
-				other = p
+		other := ownerOther
+		if other == "" {
+			for _, p := range parts {
+				if p != OwnerName {
+					other = p
+				}
 			}
 		}
 		sum.Label = "Owner ↔ " + other
@@ -256,7 +308,7 @@ func (s *Store) Threads(agentName string) []ThreadSummary {
 		if agentName != "" {
 			hit := false
 			for _, m := range ms {
-				if m.From == agentName || m.ToAgent == agentName || m.Team ||
+				if m.From == agentName || m.ToAgent == agentName || m.Team || mentioned(m, agentName) ||
 					(agent != nil && m.ToGroup != "" && inGroup(agent, m.ToGroup)) {
 					hit = true
 					break
@@ -287,8 +339,7 @@ func (s *Store) Thread(threadID string) ([]*Message, bool) {
 	}
 	out := make([]*Message, 0, len(ms))
 	for _, m := range ms {
-		cp := *m
-		out = append(out, &cp)
+		out = append(out, copyMessage(m))
 	}
 	return out, true
 }
@@ -317,8 +368,7 @@ func (s *Store) OwnerConversation(agentID string) ([]*Message, *Agent, error) {
 	ms := s.threadsLocked()[threadID]
 	out := make([]*Message, 0, len(ms))
 	for _, x := range ms {
-		cp := *x
-		out = append(out, &cp)
+		out = append(out, copyMessage(x))
 	}
 	return out, &acp, nil
 }
@@ -331,7 +381,7 @@ func (s *Store) TasksForAgent(agentName string) []*Task {
 	s.sweepLocked()
 	var out []*Task
 	for _, t := range s.d.Tasks {
-		if t.CreatedBy == agentName || t.Assignee == agentName || t.ClaimedBy == agentName {
+		if t.CreatedBy == agentName || t.Assignee == agentName || t.ClaimedBy == agentName || t.Supervisor == agentName || t.isExecutor(agentName) {
 			out = append(out, copyTask(t))
 		}
 	}
