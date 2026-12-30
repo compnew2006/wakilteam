@@ -40,6 +40,18 @@ func TestWebPageHasNoBrowserDialogs(t *testing.T) {
 			t.Fatalf("add-form clearing missing from web.html: %s", want)
 		}
 	}
+	// Groups are picked by tapping chips, never typed freehand, in both
+	// add-agent and move-groups; video ledger pieces stay in place.
+	for _, want := range []string{`id="n-groups-pick"`, "pickedGroups", "renderGroupPick",
+		"aria-pressed", `id="m-groups"`, "groups:{selected:cur}", "addPickedGroup",
+		"videoBar", "conv-videos", "saveVideo", "videoLimits", "n-vlimit"} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("group-picker/video piece missing from web.html: %s", want)
+		}
+	}
+	if strings.Contains(page, `id="n-groups"`) {
+		t.Fatal("freehand groups input must be gone from web.html")
+	}
 	if strings.Index(page, `id="overlay"`) > strings.Index(page, "<script>") {
 		t.Fatal("modal markup must precede the script in web.html")
 	}

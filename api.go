@@ -72,7 +72,10 @@ func (s *Server) authAdmin(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func agentView(s *Store, a *Agent) map[string]any { return agentViewAdmin(s, a, false) }
+func agentView(s *Store, a, viewer *Agent) map[string]any {
+	usage := viewer != nil && (viewer.Role == "maestro" || viewer.ID == a.ID)
+	return agentViewAdmin(s, a, false, usage)
+}
 
 // absentAfter is how long an agent may stay silent before it reads
 // absent, sized to its platform's check-in cadence so a healthy member
@@ -87,7 +90,7 @@ func absentAfter(env string) time.Duration {
 	return 45 * time.Minute
 }
 
-func agentViewAdmin(s *Store, a *Agent, admin bool) map[string]any {
+func agentViewAdmin(s *Store, a *Agent, admin, usageVisible bool) map[string]any {
 	state := a.Presence
 	if time.Since(a.LastSeen) > absentAfter(a.Env) {
 		state = "absent"
@@ -97,6 +100,9 @@ func agentViewAdmin(s *Store, a *Agent, admin bool) map[string]any {
 		"general": a.General, "env": a.Env, "groups": a.Groups,
 		"state": state, "last_seen": a.LastSeen,
 		"current_task": s.CurrentTask(a.Name),
+	}
+	if admin || usageVisible { // usage is owner/maestro/self, not team-wide
+		v["video_usage"] = s.videoUsage(a, time.Now())
 	}
 	if admin { // claim timing is owner-only information
 		v["claim_pending"] = a.ClaimHash != ""
@@ -128,6 +134,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /files", s.handleListFiles)
 	mux.HandleFunc("GET /files/{id}", s.handleDownloadFile)
 	mux.HandleFunc("DELETE /files/{id}", s.handleDeleteFile)
+	mux.HandleFunc("POST /videos", s.handleReportVideo)
+	mux.HandleFunc("GET /videos", s.handleMyVideos)
 	// Owner control page + admin API
 	mux.HandleFunc("GET /", s.handleControlPage)
 	mux.HandleFunc("GET /admin/status", s.handleAdminStatus)
@@ -147,6 +155,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /admin/agents/{id}/file", s.handleAdminUploadFile)
 	mux.HandleFunc("GET /admin/files/{id}", s.handleAdminDownloadFile)
 	mux.HandleFunc("DELETE /admin/files/{id}", s.handleAdminDeleteFile)
+	mux.HandleFunc("POST /admin/agents/{id}/videos", s.handleAdminAddVideo)
+	mux.HandleFunc("PUT /admin/videos/{id}", s.handleAdminVideo)
+	mux.HandleFunc("DELETE /admin/videos/{id}", s.handleAdminVideo)
 	return mux
 }
 
@@ -241,12 +252,13 @@ func (s *Server) handlePresence(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleTeam(w http.ResponseWriter, r *http.Request) {
-	if s.authAgent(w, r) == nil {
+	viewer := s.authAgent(w, r)
+	if viewer == nil {
 		return
 	}
 	var out []map[string]any
 	for _, a := range s.store.Agents() {
-		out = append(out, agentView(s.store, a))
+		out = append(out, agentView(s.store, a, viewer))
 	}
 	writeJSON(w, 200, map[string]any{"agents": out, "groups": s.store.Groups()})
 }

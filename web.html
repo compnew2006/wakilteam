@@ -55,6 +55,18 @@ display:flex;flex-direction:column}
 .chip{max-width:100%;overflow-wrap:anywhere;display:inline-flex;align-items:center;gap:.15rem;background:#efeeec;border:1px solid var(--line);color:var(--text);
 border-radius:99px;padding:.18rem .3rem .18rem .6rem;font-size:.76rem}
 .chip.plain{padding:.22rem .65rem}
+.grouppick{display:flex;flex-wrap:wrap;gap:.4rem}
+.grouppick button{border-radius:99px;padding:.45rem .9rem;min-height:2.5rem;background:var(--panel);font-size:.85rem;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.grouppick button.sel{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.grouppick button.sel::before{content:"✓ "}
+.grouppick .empty{padding:.3rem 0}
+.pickrow{display:flex;gap:var(--s2);margin-top:var(--s2)}.pickrow input{flex:1;min-width:0}
+.vbar{height:.5rem;background:#efeeec;border-radius:99px;overflow:hidden;margin:.35rem 0 .2rem}
+.vbar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.vbar.warn i{background:var(--busy)}.vbar.full i{background:var(--danger)}
+.vmeta{font-size:.78rem;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.vmeta .full{color:var(--danger);font-weight:700}.vmeta .warn{color:var(--busy);font-weight:700}
+.vform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:var(--s2);align-items:end;margin-top:var(--s2)}
 .chip button{background:none;border:0;color:var(--muted);cursor:pointer;padding:.15rem .35rem;font-size:.9rem;line-height:1;border-radius:99px;min-height:1.6rem}
 .chip button:hover{color:var(--danger)}
 .row{display:flex;gap:var(--s2);flex-wrap:wrap;margin-top:var(--s3);align-items:center}
@@ -181,15 +193,18 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 .shell{display:grid;gap:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-card);margin-bottom:clamp(var(--s3),3vw,var(--s5))}
 .pane{min-width:0;display:flex;flex-direction:column;max-height:min(46rem,82dvh)}
 .pane+.pane{border-inline-start:1px solid var(--line)}
-.panehead{display:flex;align-items:center;gap:var(--s2);padding:.7rem .9rem;border-bottom:1px solid var(--line);background:#f0f2f5;flex-wrap:wrap}
+.panehead{display:flex;align-items:center;gap:var(--s2);padding:.8rem 1rem;min-height:3.4rem;border-bottom:1px solid var(--line);background:#f0f2f5;flex-wrap:wrap}
 .panehead h2{margin:0;font-size:1rem}.panehead .count{color:var(--accent);font-weight:700;font-size:.85rem}
 .panebody{overflow-y:auto;min-height:0;flex:1}
-.acct{display:flex;gap:.7rem;align-items:flex-start;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.7rem .9rem;cursor:pointer}
+.acct{display:flex;gap:.8rem;align-items:flex-start;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.9rem 1rem;cursor:pointer}
 .acct:hover{background:#f5f6f6}.acct.sel{background:#f0f2f5;box-shadow:inset 3px 0 0 var(--accent)}
-.acct .main{flex:1;min-width:0}.acct .nm{font-weight:700;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
-.acct .sub{color:var(--muted);font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.acct .acts{display:flex;gap:.25rem;flex-wrap:wrap;margin-top:.35rem}
-.acct .acts button{padding:.25rem .55rem;min-height:2rem;font-size:.78rem}
+.acct .avatar{width:2.75rem;height:2.75rem;font-size:1.05rem}
+.acct .main{flex:1;min-width:0}.acct .nm{font-weight:700;font-size:1rem;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
+.acct .sub{color:var(--muted);font-size:.82rem;line-height:1.5;margin-top:.15rem;overflow-wrap:anywhere}
+.acct .acts{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.65rem;align-items:center}
+.acct .acts button{padding:.4rem .7rem;min-height:2.5rem;font-size:.8rem;border-radius:99px}
+.acct .acts .danger{margin-inline-start:auto}
+.acct:focus-visible,button:focus-visible,nav a:focus-visible{outline:2px solid #1daa61;outline-offset:2px}
 .chatrow{display:flex;gap:.7rem;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.65rem .9rem;cursor:pointer}
 .chatrow:hover{background:#f5f6f6}.chatrow.sel{background:#f0f2f5;box-shadow:inset 3px 0 0 var(--accent)}
 .chatrow .main{flex:1;min-width:0}.chatrow .lab{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -199,8 +214,8 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 .winbody .bubbles{flex:1;max-height:none}
 .winbody .composer{margin-top:var(--s3)}
 .wintasks{max-height:11rem;overflow-y:auto;padding:0 var(--s3) var(--s3);background:var(--canvas)}
-@media(min-width:1100px){.shell{grid-template-columns:19rem 21rem minmax(0,1fr)}}
-@media(min-width:760px) and (max-width:1099px){.shell{grid-template-columns:17rem minmax(0,1fr)}.pane.win{grid-column:1/-1;border-top:1px solid var(--line)}}
+@media(min-width:1100px){.shell{grid-template-columns:20.5rem 22rem minmax(0,1fr)}}
+@media(min-width:760px) and (max-width:1099px){.shell{grid-template-columns:18.5rem minmax(0,1fr)}.pane.win{grid-column:1/-1;border-top:1px solid var(--line)}}
 @media(max-width:759px){.shell{grid-template-columns:minmax(0,1fr)}.pane{max-height:none}.pane+.pane{border-inline-start:0;border-top:1px solid var(--line)}.panebody{overflow:visible}.winbody .bubbles{max-height:55dvh}}
 </style></head><body>
 <div class="wrap">
@@ -238,7 +253,16 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 <button class="primary" onclick="sendOwner()">Send</button></div>
 <div class="meta" id="conv-readonly" hidden>Discussion between agents — read only here. Write to the agent in its Owner chat.</div></div>
 <div class="wintasks"><h3 style="margin:.4rem 0;font-size:.92rem">Files</h3><div id="conv-files"></div>
-<h3 style="margin:.7rem 0 .4rem;font-size:.92rem">This agent's tasks &amp; replies</h3><div id="conv-tasks"></div></div></div>
+<h3 style="margin:.7rem 0 .4rem;font-size:.92rem">This agent's tasks &amp; replies</h3><div id="conv-tasks"></div>
+<h3 style="margin:.7rem 0 .4rem;font-size:.92rem">Video generations</h3><div id="conv-videos"></div>
+<div class="vform">
+<label>Date &amp; time<input id="v-at" type="datetime-local" step="1"></label>
+<label>Duration (sec)<input id="v-dur" type="number" min="0" step="0.1" placeholder="10"></label>
+<label>Status<select id="v-status" onchange="$('v-counted').checked=this.value==='success'"><option>success</option><option>failed</option></select></label>
+<label>Project / task<input id="v-project" placeholder="optional"></label>
+<label class="check"><input id="v-counted" type="checkbox" checked> Counted vs limit</label>
+<button class="primary" id="v-save" onclick="saveVideo()">Add record</button>
+</div></div></div>
 </section>
 
 <section class="card" id="tasks-card" tabindex="-1"><div class="sechead"><h2>Tasks</h2><span class="count" id="tasks-count"></span>
@@ -253,9 +277,13 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 <label>Role<select id="n-role"><option>member</option><option>maestro</option></select></label>
 <label>Capabilities<input id="n-caps" placeholder="review, tests"></label>
 <label>Environment<select id="n-env"><option>Muse</option><option>instinct</option><option>generic</option></select></label>
-<label class="wide">Groups<input id="n-groups" placeholder="reviewers"></label>
+<div class="wide"><label>Groups — tap to select</label>
+<div class="grouppick" id="n-groups-pick" role="group" aria-label="Groups"></div>
+<div class="pickrow"><input id="n-group-new" placeholder="new group name"><button type="button" onclick="addPickedGroup()">+ New group</button></div></div>
+<label>Weekly video limit (count, 0 = none)<input id="n-vlimit" type="number" min="0" step="1" placeholder="0"></label>
+<label>Weekly video limit (minutes, 0 = none)<input id="n-vminutes" type="number" min="0" step="0.5" placeholder="0"></label>
 <label class="check"><input id="n-general" type="checkbox"> General member</label>
-<button class="primary" onclick="addAgent()">Add + join prompt</button>
+<button class="primary wide" style="justify-self:start;min-width:min(14rem,100%);min-height:2.9rem" onclick="addAgent()">Add + join prompt</button>
 </div>
 <textarea id="prompt" hidden readonly></textarea>
 <div class="row"><button id="copy" hidden onclick="copyPrompt()">Copy prompt</button><span id="claim-note" class="meta"></span><button id="cancel-claim" class="danger" hidden onclick="cancelClaim()">Cancel claim code</button></div>
@@ -273,6 +301,8 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 <div class="overlay" id="overlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-title">
 <h3 id="m-title"></h3><p id="m-text"></p>
 <input id="m-input" hidden>
+<div id="m-groups-wrap" hidden><div class="grouppick" id="m-groups" role="group" aria-label="Groups"></div>
+<div class="pickrow"><input id="m-group-new" placeholder="new group name"><button type="button" id="m-group-add">+ New group</button></div></div>
 <div class="row"><button id="m-cancel" class="ghost">Cancel</button><button id="m-ok" class="primary">OK</button></div>
 </div></div>
 <script>
@@ -326,7 +356,7 @@ async function load(){
  $('agents-count').textContent=agents.length?agents.length+' total':'';
  $('tasks-count').textContent=open?open+' open':'';
  if(!agents.length&&!window._manageAutoOpened){window._manageAutoOpened=true;$('manage').open=true;}
- if(!selAgent||!agents.some(a=>a.id===selAgent.id)){const m=agents.find(a=>a.role==='maestro')||agents[0];selAgent=m?{id:m.id,name:m.name}:null;convAgent=selAgent?{...selAgent}:null;selChat='owner';openThread=null;
+ if(!selAgent||!agents.some(a=>a.id===selAgent.id)){clearVideoForm();const m=agents.find(a=>a.role==='maestro')||agents[0];selAgent=m?{id:m.id,name:m.name}:null;convAgent=selAgent?{...selAgent}:null;selChat='owner';openThread=null;
   $('chats-title').textContent=selAgent?'Chats · '+selAgent.name:'Chats';
   $('conv-title').textContent=selAgent?'Owner ↔ '+selAgent.name:'Conversation';
   $('conv-meta').textContent='';$('conv-composer').hidden=!selAgent;$('conv-readonly').hidden=true;
@@ -337,7 +367,9 @@ async function load(){
   <div class="main"><div class="nm">${esc(a.name)}<span class="badge b-${esc(a.role)}">${esc(a.role)}</span></div>
   <div class="sub"><span class="dot d-${esc(a.state)}"></span>${esc(a.state)} · last seen ${rel(a.last_seen)} · ${a.general?'general':esc((a.caps||[]).join(', ')||'no caps')} · ${esc(a.env)}${a.current_task?' · on: '+esc(a.current_task):''}${a.claim_pending?' · claim pending':''}</div>
   <div class="chips">${(a.groups||[]).map(g=>`<span class="chip">${esc(g)}<button title="Leave group" data-act="leave" data-id="${esc(a.id)}" data-group="${esc(g)}" data-name="${esc(a.name)}">×</button></span>`).join('')||'<span class="meta" style="margin:0">no groups</span>'}</div>
+  ${videoBar(a)}
   <div class="acts"><button data-act="move" data-id="${esc(a.id)}" data-name="${esc(a.name)}" data-groups="${esc((a.groups||[]).join(', '))}">Move groups</button>
+  <button data-act="vlimits" data-id="${esc(a.id)}" data-name="${esc(a.name)}" data-vlimit="${a.video_usage?a.video_usage.limit_count:0}" data-vminutes="${a.video_usage?a.video_usage.limit_minutes:0}">Video limits</button>
   <button data-act="rotate" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Rotate token</button>
   ${a.claim_pending?`<button class="danger" data-act="cancelclaim" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Cancel claim code</button>`:''}
   <button class="danger" data-act="remove" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Remove</button></div></div></div>`).join('')
@@ -352,7 +384,8 @@ async function load(){
   <td data-label="Assignee">${esc(t.assignee||t.group||'open')}</td><td data-label="Claimed by">${esc(t.claimed_by||'—')}</td>
   <td>${['open','claimed','blocked'].includes(t.state)?`<button data-act="cancel" data-id="${esc(t.id)}" data-title="${esc(t.title)}">Cancel</button>`:''}</td></tr>`).join('')+'</tbody></table>'
   :'<div class="empty">No tasks yet.</div>';
- renderThreads();renderFiles();
+ renderAddGroups();
+ renderThreads();renderFiles();renderVideos();
  if(selChat==='owner'&&convAgent)refreshConv(false).catch(()=>{});
  if(selChat!=='owner'&&openThread)refreshThread(false).catch(()=>{});
  $('memories').innerHTML=(d.memories||[]).length?(d.memories).map(m=>
@@ -374,10 +407,11 @@ function setBubbles(el,html,force){
  else el.scrollTop=prevTop+(el.scrollHeight-prevH);}
 function selectAgent(id,name,scroll){
  selAgent={id,name};convAgent={id,name};selChat='owner';openThread=null;
+ clearVideoForm();
  $('chats-title').textContent='Chats · '+name;
  $('conv-title').textContent='Owner ↔ '+name;
  $('conv-composer').hidden=false;$('conv-readonly').hidden=true;
- renderThreads();renderFiles();refreshConv(true).catch(()=>{});
+ renderThreads();renderFiles();renderVideos();refreshConv(true).catch(()=>{});
  document.querySelectorAll('.acct').forEach(el=>el.classList.toggle('sel',el.dataset.acct===id));
  if(scroll&&innerWidth<1100)$('discussions-card').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
 async function openConv(id,name){selectAgent(id,name,true);}
@@ -409,6 +443,58 @@ function agentThreads(){
  const me=agents.find(a=>a.id===selAgent.id);
  return all.filter(t=>!t.owner&&((t.participants||[]).includes(selAgent.name)||t.team||(me&&t.group&&(me.groups||[]).includes(t.group))));}
 function fmtSize(n){return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';}
+function videoBar(a){const u=a.video_usage;if(!u)return'';
+ const hasLimit=u.limit_count>0||u.limit_minutes>0;
+ if(a.env!=='Muse'&&!hasLimit&&!u.used_count)return'';
+ const pct=Math.min(100,u.percent||0);
+ const cls=u.reached?'full':u.warning?'warn':'';
+ const bits=[u.used_count+(u.limit_count?' / '+u.limit_count:'')+' videos this week',
+  u.used_minutes.toFixed(1)+(u.limit_minutes?' / '+u.limit_minutes:'')+' min'];
+ if(u.remaining_count!=null)bits.push(Math.max(0,u.remaining_count)+' left');
+ if(u.remaining_minutes!=null)bits.push(Math.max(0,u.remaining_minutes).toFixed(1)+' min left');
+ bits.push('resets '+new Date(u.reset_at).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',timeZone:'Africa/Cairo'}));
+ const state=u.reached?'<span class="full"> · reached the weekly limit'+(u.reached_at?' on '+new Date(u.reached_at).toLocaleString(undefined,{timeZone:'Africa/Cairo'}):'')+'</span>'
+  :u.warning?'<span class="warn"> · near the weekly limit</span>':'';
+ return `<div class="vbar ${cls}"><i style="width:${hasLimit?pct:0}%"></i></div><div class="vmeta">🎬 ${bits.join(' · ')}${state}</div>`;}
+let editVideoId=null;
+function clearVideoForm(){editVideoId=null;$('v-save').textContent='Add record';
+ $('v-dur').value='';$('v-at').value='';$('v-project').value='';
+ $('v-status').value='success';$('v-counted').checked=true;}
+function renderVideos(){
+ const list=((lastState&&lastState.video_gens)||[]).filter(v=>selAgent&&v.agent_id===selAgent.id);
+ $('conv-videos').innerHTML=list.length?list.map(v=>`<div class="taskline">🎬 <b>${Number(v.duration_sec).toFixed(1)}s</b>
+  <span class="state ${v.status==='success'?'s-done':'s-failed'}">${esc(v.status)}</span>
+  <span class="meta">${new Date(v.at).toLocaleString()}${v.project?' · '+esc(v.project):''} · ${v.counted?'counted':'not counted'} · by ${esc(v.source)}</span>
+  <button data-videdit="${esc(v.id)}">Edit</button>
+  <button class="danger ghost" data-viddel="${esc(v.id)}">Delete</button></div>`).join('')
+  :'<div class="empty">No video generations recorded for this agent yet.</div>';}
+async function saveVideo(){if(!selAgent)return;
+ const dur=parseFloat($('v-dur').value);
+ if(!(dur>0)){toast('Enter the measured duration in seconds.','err');return;}
+ const body={duration_sec:dur,status:$('v-status').value,
+  project:$('v-project').value,counted:$('v-counted').checked,
+  at:$('v-at').value?new Date($('v-at').value).toISOString():undefined};
+ try{if(editVideoId){await api(`/admin/videos/${editVideoId}`,{method:'PUT',body:JSON.stringify(body)});toast('Video record corrected.');}
+  else{await api(`/admin/agents/${selAgent.id}/videos`,{method:'POST',body:JSON.stringify(body)});toast('Video record added.');}
+  editVideoId=null;$('v-save').textContent='Add record';$('v-dur').value='';$('v-project').value='';$('v-at').value='';load();}
+ catch(e){fail(e);}}
+document.addEventListener('click',async e=>{
+ const ed=e.target.closest('[data-videdit]'),del=e.target.closest('[data-viddel]');
+ if(ed){const v=((lastState&&lastState.video_gens)||[]).find(x=>x.id===ed.dataset.videdit);if(!v)return;
+  editVideoId=v.id;$('v-dur').value=v.duration_sec;
+  $('v-at').value=new Date(new Date(v.at).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,19);$('v-status').value=v.status;
+  $('v-project').value=v.project||'';$('v-counted').checked=!!v.counted;
+  $('v-save').textContent='Save correction';$('v-dur').focus();return;}
+ if(del){if(!await confirmBox('Delete video record','Delete this video generation record? Weekly usage will be recalculated.','Delete record'))return;
+  try{await api(`/admin/videos/${del.dataset.viddel}`,{method:'DELETE'});toast('Video record deleted.');load();}catch(err){fail(err);}}});
+async function videoLimits(id,name,curCount,curMinutes){
+ const v=await openModal({title:'Weekly video limits',text:'Weekly limits for '+name+': videos count, minutes. 0 means no limit (record only). Week resets Monday 00:00 Cairo.',ok:'Save limits',input:(curCount||0)+', '+(curMinutes||0),placeholder:'20, 10'});
+ if(v===null)return;
+ if(!/^\s*\d+(\.\d+)?\s*,\s*\d+(\.\d+)?\s*$/.test(v)){toast('Enter both limits as numbers: count, minutes (0 = no limit). Nothing was changed.','err');return;}
+ const parts=v.split(',').map(x=>parseFloat(x.trim()));
+ try{await api(`/admin/agents/${id}/video-limits`,{method:'POST',body:JSON.stringify({
+  video_weekly_limit:Math.max(0,Math.round(parts[0]||0)),video_weekly_minutes:Math.max(0,parts[1]||0)})});
+  toast('Video limits saved.');load();}catch(e){fail(e);}}
 function renderFiles(){
  const all=(lastState&&lastState.files)||[];
  const me=(lastState&&lastState.agents||[]).find(a=>selAgent&&a.id===selAgent.id);
@@ -475,26 +561,50 @@ const fail=e=>toast(e.message,'err');
 let modalResolve=null,modalReturnFocus=null;
 function closeModal(v){$('overlay').hidden=true;const r=modalResolve;modalResolve=null;
  if(modalReturnFocus&&document.contains(modalReturnFocus))modalReturnFocus.focus();modalReturnFocus=null;if(r)r(v);}
-function openModal({title,text,ok='OK',danger=false,input=null,placeholder=''}){
+let modalGroups=null;
+function openModal({title,text,ok='OK',danger=false,input=null,placeholder='',groups=null}){
  return new Promise(res=>{if(modalResolve)closeModal(input===null?false:null);
   modalResolve=res;modalReturnFocus=document.activeElement;$('m-title').textContent=title;$('m-text').textContent=text;
   const inp=$('m-input');inp.hidden=input===null;inp.value=input??'';inp.placeholder=placeholder;
+  modalGroups=groups?new Set(groups.selected||[]):null;const modalKnown=new Set(groups?groups.selected||[]:[]);
+  $('m-groups-wrap').hidden=!groups;$('m-group-new').value='';
+  if(groups){const draw=()=>renderGroupPick($('m-groups'),allGroupNames([...modalKnown]),modalGroups,
+    g=>{modalGroups.has(g)?modalGroups.delete(g):modalGroups.add(g);draw();});draw();
+   const addM=()=>{const g=$('m-group-new').value.trim();if(!validGroupInput(g))return;
+    modalGroups.add(g);modalKnown.add(g);$('m-group-new').value='';draw();};
+   $('m-group-add').onclick=addM;
+   $('m-group-new').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addM();}};}
   const b=$('m-ok');b.textContent=ok;b.className=danger?'danger-solid':'primary';
-  $('overlay').hidden=false;setTimeout(()=>(input!==null?inp:danger?$('m-cancel'):b).focus(),30);});}
+  $('overlay').hidden=false;setTimeout(()=>(input!==null?inp:groups?($('m-groups').querySelector('button')||b):danger?$('m-cancel'):b).focus(),30);});}
 const confirmBox=(title,text,ok='Confirm')=>openModal({title,text,ok,danger:true});
-$('m-ok').addEventListener('click',()=>closeModal($('m-input').hidden?true:$('m-input').value));
-$('m-cancel').addEventListener('click',()=>closeModal($('m-input').hidden?false:null));
+$('m-ok').addEventListener('click',()=>closeModal(modalGroups?[...modalGroups]:$('m-input').hidden?true:$('m-input').value));
+$('m-cancel').addEventListener('click',()=>closeModal(modalGroups||!$('m-input').hidden?null:false));
 let overlayDown=false;
 $('overlay').addEventListener('mousedown',e=>{overlayDown=e.target===$('overlay');});
-$('overlay').addEventListener('click',e=>{if(overlayDown&&e.target===$('overlay'))closeModal($('m-input').hidden?false:null);overlayDown=false;});
+$('overlay').addEventListener('click',e=>{if(overlayDown&&e.target===$('overlay'))closeModal(modalGroups||!$('m-input').hidden?null:false);overlayDown=false;});
 document.addEventListener('keydown',e=>{if($('overlay').hidden)return;
- if(e.key==='Escape')closeModal($('m-input').hidden?false:null);
+ if(e.key==='Escape')closeModal(modalGroups||!$('m-input').hidden?null:false);
  if(e.key==='Enter'&&document.activeElement===$('m-input'))closeModal($('m-input').value);
- if(e.key==='Tab'){const els=[$('m-input'),$('m-cancel'),$('m-ok')].filter(el=>!el.hidden);
+ if(e.key==='Tab'){const els=[...$('overlay').querySelectorAll('input,button')].filter(el=>!el.hidden&&el.offsetParent!==null);
   const i=els.indexOf(document.activeElement);
   if(e.shiftKey&&(i<=0)){e.preventDefault();els[els.length-1].focus();}
   else if(!e.shiftKey&&(i===els.length-1||i<0)){e.preventDefault();els[0].focus();}}});
 const csv=id=>$(id).value.split(',').map(s=>s.trim()).filter(Boolean);
+let pickedGroups=new Set(),pickedKnown=new Set();
+const allGroupNames=extra=>[...new Set([...((lastState&&lastState.groups)||[]),...(extra||[])])].sort((a,b)=>a.localeCompare(b));
+function renderGroupPick(el,names,selected,onToggle){
+ const focusG=document.activeElement&&el.contains(document.activeElement)?document.activeElement.dataset.gpick:null;
+ el.innerHTML=names.length?names.map(g=>`<button type="button" class="${selected.has(g)?'sel':''}" aria-pressed="${selected.has(g)}" data-gpick="${esc(g)}">${esc(g)}</button>`).join('')
+  :'<span class="empty">No groups yet — add one below.</span>';
+ el.querySelectorAll('[data-gpick]').forEach(b=>b.addEventListener('click',()=>onToggle(b.dataset.gpick)));
+ if(focusG){const b=el.querySelector(`[data-gpick="${CSS.escape(focusG)}"]`);if(b)b.focus();}}
+function renderAddGroups(){renderGroupPick($('n-groups-pick'),allGroupNames([...pickedKnown]),pickedGroups,
+ g=>{pickedGroups.has(g)?pickedGroups.delete(g):pickedGroups.add(g);renderAddGroups();});}
+function validGroupInput(g){if(!g)return false;
+ if(g.includes(',')||g.length>60){toast('Group names cannot contain a comma or exceed 60 characters.','err');return false;}return true;}
+function addPickedGroup(){const g=$('n-group-new').value.trim();if(!validGroupInput(g))return;
+ pickedGroups.add(g);pickedKnown.add(g);$('n-group-new').value='';renderAddGroups();}
+$('n-group-new').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addPickedGroup();}});
 let claimTimer=null,claimAgent=null;
 function showPrompt(p,expires,agentId){$('manage').open=true;const t=$('prompt');t.value=p;t.hidden=false;$('copy').hidden=false;
  claimAgent=agentId||null;$('cancel-claim').hidden=!claimAgent;
@@ -516,19 +626,23 @@ async function cancelClaimCard(id,name){if(!await confirmBox('Cancel claim code'
  toast('Claim code cancelled.');load();}catch(e){fail(e);}}
 async function copyPrompt(){try{await navigator.clipboard.writeText($('prompt').value);toast('Join prompt copied.');}
  catch(e){$('prompt').select();toast('Copy blocked by the browser — the prompt is selected, copy it manually.','err');}}
-function clearAddForm(){$('n-name').value='';$('n-role').selectedIndex=0;$('n-caps').value='';$('n-env').selectedIndex=0;$('n-groups').value='';$('n-general').checked=false;}
+function clearAddForm(){$('n-name').value='';$('n-role').selectedIndex=0;$('n-caps').value='';$('n-env').selectedIndex=0;pickedGroups.clear();pickedKnown.clear();$('n-group-new').value='';renderAddGroups();$('n-vlimit').value='';$('n-vminutes').value='';$('n-general').checked=false;}
 async function addAgent(){try{const d=await api('/admin/agents',{method:'POST',body:JSON.stringify({
  name:$('n-name').value,role:$('n-role').value,caps:csv('n-caps'),general:$('n-general').checked,
- env:$('n-env').value,groups:csv('n-groups')})});showPrompt(d.join_prompt,d.claim_expires_at,d.agent&&d.agent.id);clearAddForm();toast('Agent added — paste the join prompt to it now.');load();}catch(e){fail(e);}}
-async function moveAgent(id,current,name){const g=await openModal({title:'Move groups',text:'Groups for '+name+', comma separated. Leave empty for no groups.',ok:'Save groups',input:current||'',placeholder:'reviewers, video'});if(g===null)return;
- try{await api(`/admin/agents/${id}/groups`,{method:'POST',body:JSON.stringify({groups:g.split(',').map(s=>s.trim()).filter(Boolean)})});toast('Groups updated.');load();}catch(e){fail(e);}}
+ env:$('n-env').value,groups:[...pickedGroups],video_weekly_limit:Math.max(0,parseInt($('n-vlimit').value)||0),video_weekly_minutes:Math.max(0,parseFloat($('n-vminutes').value)||0)})});showPrompt(d.join_prompt,d.claim_expires_at,d.agent&&d.agent.id);clearAddForm();toast('Agent added — paste the join prompt to it now.');load();}catch(e){fail(e);}}
+async function moveAgent(id,current,name){const agent=((lastState&&lastState.agents)||[]).find(a=>a.id===id);
+ const cur=agent?(agent.groups||[]):(current||'').split(',').map(x=>x.trim()).filter(Boolean);
+ const g=await openModal({title:'Move groups',text:'Tap groups for '+name+' to select or deselect. None selected means no groups.',ok:'Save groups',groups:{selected:cur}});if(g===null)return;
+ try{await api(`/admin/agents/${id}/groups`,{method:'POST',body:JSON.stringify({groups:g})});toast('Groups updated.');load();}catch(e){fail(e);}}
 async function leaveGroup(id,g,name){if(!await confirmBox('Leave group','Remove '+name+' from group '+g+'? It stays on the team.','Leave group'))return;
  try{await api(`/admin/agents/${id}/leave-group`,{method:'POST',body:JSON.stringify({group:g})});toast('Left group '+g+'.');load();}catch(e){fail(e);}}
 async function rotateAgent(id,name){if(!await confirmBox('Rotate token','Rotate the token for '+name+'? The old token stops immediately and a fresh join prompt appears.','Rotate token'))return;
  try{const d=await api(`/admin/agents/${id}/rotate`,{method:'POST',body:'{}'});showPrompt(d.join_prompt,d.claim_expires_at,d.agent_id);toast('Token rotated — paste the new prompt to the agent.');}catch(e){fail(e);}}
 async function removeAgent(id,name){if(!await confirmBox('Remove agent','Remove '+name+' from the team? Its token stops immediately.','Remove agent'))return;
  try{await api(`/admin/agents/${id}/remove`,{method:'POST',body:'{}'});toast(name+' removed from the team.');load();}catch(e){fail(e);}}
-async function addGroup(){try{await api('/admin/groups',{method:'POST',body:JSON.stringify({name:$('g-name').value})});$('g-name').value='';toast('Group added.');load();}catch(e){fail(e);}}
+async function addGroup(){const g=$('g-name').value.trim();if(!validGroupInput(g))return;
+ try{await api('/admin/groups',{method:'POST',body:JSON.stringify({name:g})});$('g-name').value='';toast('Group added.');load();}catch(e){fail(e);}}
+$('g-name').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addGroup();}});
 async function cancelTask(id,title){if(!await confirmBox('Cancel task','Cancel task "'+title+'"? The agent working on it will see it cancelled.','Cancel task'))return;
  try{await api(`/admin/tasks/${id}/cancel`,{method:'POST',body:'{}'});toast('Task cancelled.');load();}catch(e){fail(e);}}
 async function delMem(id){if(!await confirmBox('Delete memory','Delete this memory? This cannot be undone.','Delete memory'))return;
@@ -536,7 +650,7 @@ async function delMem(id){if(!await confirmBox('Delete memory','Delete this memo
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
  const{id,name,group}=b.dataset;
  ({chat:()=>openConv(id,name),move:()=>moveAgent(id,b.dataset.groups,name),rotate:()=>rotateAgent(id,name),remove:()=>removeAgent(id,name),cancelclaim:()=>cancelClaimCard(id,name),
-   leave:()=>leaveGroup(id,group,name),cancel:()=>cancelTask(id,b.dataset.title),delmem:()=>delMem(id)})[b.dataset.act]?.();});
+   leave:()=>leaveGroup(id,group,name),vlimits:()=>videoLimits(id,name,b.dataset.vlimit,b.dataset.vminutes),cancel:()=>cancelTask(id,b.dataset.title),delmem:()=>delMem(id)})[b.dataset.act]?.();});
 boot();setInterval(()=>{if(!$('app').hidden)load().catch(()=>{});},15000);
 </script>
 </body></html>

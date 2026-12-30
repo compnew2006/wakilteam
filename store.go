@@ -15,26 +15,29 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 type Agent struct {
-	ID         string    `json:"id"`
-	Name       string    `json:"name"`
-	Role       string    `json:"role"` // maestro | member
-	Caps       []string  `json:"caps,omitempty"`
-	General    bool      `json:"general"`
-	Env        string    `json:"env"`
-	TokenHash  string    `json:"token_hash"`
-	WakeSecret string    `json:"wake_secret"`
-	WakeURL    string    `json:"wake_url,omitempty"`
-	Groups     []string  `json:"groups,omitempty"`
-	ClaimHash  string    `json:"claim_hash,omitempty"`
-	ClaimEnv   string    `json:"claim_env,omitempty"`
-	ClaimExp   time.Time `json:"claim_expires,omitempty"`
-	ClaimTries int       `json:"claim_tries,omitempty"`
-	Presence   string    `json:"presence"` // free | busy
-	LastSeen   time.Time `json:"last_seen"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID                 string    `json:"id"`
+	Name               string    `json:"name"`
+	Role               string    `json:"role"` // maestro | member
+	Caps               []string  `json:"caps,omitempty"`
+	General            bool      `json:"general"`
+	Env                string    `json:"env"`
+	TokenHash          string    `json:"token_hash"`
+	WakeSecret         string    `json:"wake_secret"`
+	WakeURL            string    `json:"wake_url,omitempty"`
+	Groups             []string  `json:"groups,omitempty"`
+	ClaimHash          string    `json:"claim_hash,omitempty"`
+	ClaimEnv           string    `json:"claim_env,omitempty"`
+	ClaimExp           time.Time `json:"claim_expires,omitempty"`
+	ClaimTries         int       `json:"claim_tries,omitempty"`
+	VideoWeeklyLimit   int       `json:"video_weekly_limit,omitempty"`   // videos/week, 0 = no limit set
+	VideoWeeklyMinutes float64   `json:"video_weekly_minutes,omitempty"` // minutes/week, 0 = no limit set
+	Presence           string    `json:"presence"`                       // free | busy
+	LastSeen           time.Time `json:"last_seen"`
+	CreatedAt          time.Time `json:"created_at"`
 }
 
 type Reply struct {
@@ -89,6 +92,7 @@ type data struct {
 	Messages          []*Message  `json:"messages"`
 	Memories          []*Memory   `json:"memories"`
 	Files             []*FileMeta `json:"files,omitempty"`
+	VideoGens         []*VideoGen `json:"video_gens,omitempty"`
 	Removed           []string    `json:"removed_names,omitempty"`
 	Seq               int         `json:"seq"`
 }
@@ -204,6 +208,11 @@ func (s *Store) AddAgent(name, role string, caps []string, general bool, env str
 	}
 	if role != "maestro" && role != "member" {
 		return nil, "", errors.New("role must be maestro or member")
+	}
+	for _, g := range groups {
+		if !validGroupName(g) {
+			return nil, "", errors.New("group names cannot be empty, contain a comma, or exceed 60 characters")
+		}
 	}
 	if s.agentByNameLocked(name) != nil {
 		return nil, "", errors.New("agent name already exists")
@@ -355,11 +364,28 @@ func (s *Store) RemoveAgent(id string) error {
 			t.Assignee = ""
 		}
 	}
+	kept := s.d.VideoGens[:0]
+	for _, v := range s.d.VideoGens {
+		if v.AgentID != id {
+			kept = append(kept, v)
+		}
+	}
+	s.d.VideoGens = kept
 	s.archiveNameLocked(a.Name, a.ID)
 	return s.saveLocked()
 }
 
+func validGroupName(g string) bool {
+	g = strings.TrimSpace(g)
+	return g != "" && utf8.RuneCountInString(g) <= 60 && !strings.Contains(g, ",")
+}
+
 func (s *Store) SetAgentGroups(id string, groups []string) error {
+	for _, g := range groups {
+		if !validGroupName(g) {
+			return errors.New("group names cannot be empty, contain a comma, or exceed 60 characters")
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a := s.agentByIDLocked(id)
@@ -391,6 +417,9 @@ func (s *Store) RemoveFromGroup(id, group string) error {
 }
 
 func (s *Store) AddGroup(name string) error {
+	if !validGroupName(name) {
+		return errors.New("group names cannot be empty, contain a comma, or exceed 60 characters")
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ensureGroupLocked(strings.TrimSpace(name))
