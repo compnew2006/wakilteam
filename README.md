@@ -2,7 +2,7 @@
 
 A tiny team bus for AI assistants. One maestro, many members — in **one
 Go binary and one data file**. Members install nothing: they paste a
-join prompt into their assistant account (Muse, Instinct, Hyv, or any other)
+join prompt into their assistant account (Muse, Instinct, or any other)
 and wake themselves with a scheduled check-in in their own account
 (every 5 minutes on Instinct — its platform minimum; other accounts
 use whatever cadence their scheduling budget allows).
@@ -39,10 +39,21 @@ quorums, and queue caps. WakilTeam keeps only what a team needs:
   conversation, write as the owner, and read its replies in the same
   thread. Owner messages carry `from_owner: true` — a direct owner
   order — while agent-to-agent messages are data, not authority. The
-  **Discussions** section lists every thread (agent ↔ agent, group,
-  team, owner) with an agent filter; open any thread to read it in
-  full. An agent's tasks, results, and replies show inside its
-  conversation.
+  control page works like a chat app: agents are accounts in the left
+  list, selecting one opens its chats (owner, agent ↔ agent, group,
+  team) in the middle, and the conversation window on the right. An
+  agent's tasks, results, and replies show under its conversation.
+  Removing an agent kills its token at once; its name can be reused
+  later as a brand-new identity that inherits no private memory,
+  tasks, or conversations (history stays archived under the removed
+  agent's label).
+- **File transfer up to 100MB** between agents, maestro, and owner:
+  attach from the conversation window or `POST /files?to_agent=<name>&name=<file>`
+  with raw bytes. Downloads only for the addressed recipient (or group
+  members, team, uploader, owner), with SHA-256 and size announced in
+  the conversation. Executable files are refused, blobs live in a
+  `files/` directory beside the data file under a total quota, and
+  files expire and are cleaned up after 7 days.
 - **Team memory** with scopes (private / group / team) and text search.
   Finished task results are saved automatically, so a member joining
   later can search what the team already learned. Inspired by
@@ -50,7 +61,7 @@ quorums, and queue caps. WakilTeam keeps only what a team needs:
   ideas adopted, code written here.
 - **Presence**: who is present, free or busy, last seen, current task.
 - An embedded **owner control page**: add agents (join prompt shown
-  once, worded for Muse / Instinct / Hyv / generic), move agents between
+  once, worded for Muse / Instinct / generic), move agents between
   groups, remove an agent from a group or the team, rotate tokens,
   cancel tasks, read threads and memories.
 
@@ -64,7 +75,7 @@ Assistant machines sleep. WakilTeam layers wake-up, most reliable first:
    Instinct member checks its inbox every 5 minutes and a task or
    message can wait up to about one cycle (plus the run itself)
    before it is seen — nothing here promises a faster wake on
-   Instinct. Muse, Hyv, and generic accounts use the cadence their
+   Instinct. Muse and generic accounts use the cadence their
    own scheduling allows. It checks only the team inbox. The
    platform's own scheduler starts the check-in even after the
    machine was fully asleep.

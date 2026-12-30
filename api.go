@@ -63,7 +63,8 @@ func (s *Server) authAdmin(w http.ResponseWriter, r *http.Request) bool {
 				return false
 			}
 		}
-		if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+		if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") &&
+			!(strings.HasPrefix(ct, "application/octet-stream") && strings.HasSuffix(r.URL.Path, "/file")) {
 			writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "admin requests need JSON"})
 			return false
 		}
@@ -123,6 +124,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /memory/search", s.handleMemorySearch)
 	mux.HandleFunc("DELETE /memory/{id}", s.handleDeleteMemory)
 	mux.HandleFunc("GET /wait", s.handleWait)
+	mux.HandleFunc("POST /files", s.handleUploadFile)
+	mux.HandleFunc("GET /files", s.handleListFiles)
+	mux.HandleFunc("GET /files/{id}", s.handleDownloadFile)
+	mux.HandleFunc("DELETE /files/{id}", s.handleDeleteFile)
 	// Owner control page + admin API
 	mux.HandleFunc("GET /", s.handleControlPage)
 	mux.HandleFunc("GET /admin/status", s.handleAdminStatus)
@@ -139,6 +144,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /admin/groups", s.handleAdminAddGroup)
 	mux.HandleFunc("POST /admin/tasks/{id}/cancel", s.handleAdminCancelTask)
 	mux.HandleFunc("DELETE /admin/memory/{id}", s.handleAdminDeleteMemory)
+	mux.HandleFunc("POST /admin/agents/{id}/file", s.handleAdminUploadFile)
+	mux.HandleFunc("GET /admin/files/{id}", s.handleAdminDownloadFile)
+	mux.HandleFunc("DELETE /admin/files/{id}", s.handleAdminDeleteFile)
 	return mux
 }
 
