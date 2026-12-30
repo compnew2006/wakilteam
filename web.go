@@ -26,7 +26,7 @@ func (s *Server) handleAdminState(w http.ResponseWriter, r *http.Request) {
 	}
 	var agents []map[string]any
 	for _, a := range s.store.Agents() {
-		agents = append(agents, agentView(s.store, a))
+		agents = append(agents, agentViewAdmin(s.store, a, true))
 	}
 	writeJSON(w, 200, map[string]any{
 		"agents": agents, "groups": s.store.Groups(),
@@ -54,18 +54,20 @@ func (s *Server) handleAdminAddAgent(w http.ResponseWriter, r *http.Request) {
 	if in.Env == "" {
 		in.Env = "generic"
 	}
-	a, token, err := s.store.AddAgent(in.Name, in.Role, in.Caps, in.General, in.Env, in.Groups)
+	a, code, err := s.store.AddAgent(in.Name, in.Role, in.Caps, in.General, in.Env, in.Groups)
 	if err != nil {
 		writeErr(w, 400, err)
 		return
 	}
-	prompt, err := JoinPrompt(a.Role, a.Env, s.serverURL, a.Name, token, a.WakeSecret)
+	prompt, err := JoinPrompt(a.Role, a.Env, s.serverURL, a.Name, code)
 	if err != nil {
 		writeErr(w, 400, err)
 		return
 	}
-	// The prompt (with the token) is shown once, here.
-	writeJSON(w, 201, map[string]any{"agent": agentView(s.store, a), "join_prompt": prompt})
+	w.Header().Set("Cache-Control", "no-store")
+	// The prompt carries a one-time claim code, never a secret.
+	writeJSON(w, 201, map[string]any{"agent": agentViewAdmin(s.store, a, true), "join_prompt": prompt,
+		"claim_expires_at": a.ClaimExp})
 }
 
 func (s *Server) handleAdminAgentAction(w http.ResponseWriter, r *http.Request) {
@@ -95,29 +97,31 @@ func (s *Server) handleAdminAgentAction(w http.ResponseWriter, r *http.Request) 
 			writeErr(w, 400, err)
 			return
 		}
-	case "rotate":
-		token, err := s.store.RotateToken(id)
+	case "rotate": // old token dies now; prompt carries a claim code
+		code, err := s.store.RotateTokenEnv(id, in.Env)
 		if err != nil {
 			writeErr(w, 400, err)
 			return
 		}
 		for _, a := range s.store.Agents() {
 			if a.ID == id {
-				env := in.Env
-				if env == "" {
-					env = a.Env
-				}
-				prompt, err := JoinPrompt(a.Role, env, s.serverURL, a.Name, token, a.WakeSecret)
+				prompt, err := JoinPrompt(a.Role, a.Env, s.serverURL, a.Name, code)
 				if err != nil {
 					writeErr(w, 400, err)
 					return
 				}
-				writeJSON(w, 200, map[string]any{"join_prompt": prompt})
+				writeJSON(w, 200, map[string]any{"join_prompt": prompt,
+					"claim_expires_at": a.ClaimExp, "agent_id": a.ID})
 				return
 			}
 		}
 		writeErr(w, 404, ErrNotFound)
 		return
+	case "cancel-claim":
+		if err := s.store.CancelClaim(id); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
 	default:
 		writeJSON(w, 404, map[string]string{"error": "unknown action"})
 		return

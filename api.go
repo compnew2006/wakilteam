@@ -9,9 +9,10 @@ import (
 )
 
 type Server struct {
-	store     *Store
-	sessions  adminSessions
-	serverURL string // public base URL, for join prompts
+	store        *Store
+	sessions     adminSessions
+	serverURL    string // public base URL, for join prompts
+	claimLimiter *ipLimiter
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -70,17 +71,24 @@ func (s *Server) authAdmin(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func agentView(s *Store, a *Agent) map[string]any {
+func agentView(s *Store, a *Agent) map[string]any { return agentViewAdmin(s, a, false) }
+
+func agentViewAdmin(s *Store, a *Agent, admin bool) map[string]any {
 	state := a.Presence
 	if time.Since(a.LastSeen) > 15*time.Minute {
 		state = "absent"
 	}
-	return map[string]any{
+	v := map[string]any{
 		"id": a.ID, "name": a.Name, "role": a.Role, "caps": a.Caps,
 		"general": a.General, "env": a.Env, "groups": a.Groups,
 		"state": state, "last_seen": a.LastSeen,
 		"current_task": s.CurrentTask(a.Name),
 	}
+	if admin { // claim timing is owner-only information
+		v["claim_pending"] = a.ClaimHash != ""
+		v["claim_expires_at"] = a.ClaimExp
+	}
+	return v
 }
 
 func (s *Server) routes() http.Handler {
@@ -88,6 +96,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]string{"status": "ok"})
 	})
+	mux.HandleFunc("POST /claim", s.handleClaim)
 	mux.HandleFunc("GET /inbox", s.handleInbox)
 	mux.HandleFunc("POST /tasks", s.handleCreateTask)
 	mux.HandleFunc("POST /tasks/{id}/{action}", s.handleTaskAction)
@@ -338,4 +347,46 @@ func (s *Server) handleWait(w http.ResponseWriter, r *http.Request) {
 		"tasks":    s.store.Inbox(a),
 		"messages": s.store.MessagesFor(a),
 	})
+}
+
+// handleClaim exchanges a one-time claim code for the agent's real
+// credentials, delivered only here over HTTPS — never in a prompt.
+func (s *Server) handleClaim(w http.ResponseWriter, r *http.Request) {
+	if !s.claimLimiter.allow(remoteIP(r)) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many claim attempts"})
+		return
+	}
+	var in struct {
+		Code string `json:"code"`
+		Env  string `json:"env"`
+	}
+	if err := decode(r, &in); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	token, wake, a, err := s.store.ClaimCredentials(in.Code, in.Env)
+	if err != nil {
+		if err == ErrClaimInvalid {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
+		} else {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "claim failed, ask the owner for a fresh prompt"})
+		}
+		return
+	}
+	writeJSON(w, 200, map[string]any{
+		"name": a.Name, "role": a.Role, "token": token, "wake_secret": wake,
+	})
+}
+
+// remoteIP ignores X-Forwarded-For: the claim limiter must not be
+// bypassable by spoofing a header. Behind the documented nginx proxy
+// this is the proxy address, so the limit is global there — the
+// 96-bit code is the real barrier, this only slows guessing.
+func remoteIP(r *http.Request) string {
+	host := r.RemoteAddr
+	if i := strings.LastIndex(host, ":"); i > 0 {
+		host = host[:i]
+	}
+	return host
 }

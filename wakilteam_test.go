@@ -24,7 +24,11 @@ func testStore(t *testing.T) *Store {
 
 func mustAgent(t *testing.T, s *Store, name, role string, caps []string, general bool, groups []string) (*Agent, string) {
 	t.Helper()
-	a, tok, err := s.AddAgent(name, role, caps, general, "generic", groups)
+	a, code, err := s.AddAgent(name, role, caps, general, "generic", groups)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, _, _, err := s.ClaimCredentials(code, "generic")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,12 +45,16 @@ func TestTokenAuthRotateRemove(t *testing.T) {
 	if strings.Contains(string(raw), tok) {
 		t.Fatal("plaintext token stored")
 	}
-	tok2, err := s.RotateToken(a.ID)
+	code2, err := s.RotateToken(a.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := s.Auth(tok); ok {
 		t.Fatal("old token still works after rotate")
+	}
+	tok2, _, _, err := s.ClaimCredentials(code2, "generic")
+	if err != nil {
+		t.Fatal(err)
 	}
 	if _, ok := s.Auth(tok2); !ok {
 		t.Fatal("new token fails")
@@ -228,17 +236,20 @@ func TestMessagesAndMemoryScopes(t *testing.T) {
 
 func TestJoinPromptEnvs(t *testing.T) {
 	for _, env := range []string{"Muse", "instinct", "generic"} {
-		p, err := JoinPrompt("member", env, "https://team.example.com", "m1", "wt_secret", "wt_wake")
+		p, err := JoinPrompt("member", env, "https://team.example.com", "m1", "claim_abc123")
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, want := range []string{"https://team.example.com", "m1", "wt_secret", "every 5 minutes", "money, passwords, publishing"} {
+		if strings.Contains(p, "wt_") {
+			t.Fatalf("%s prompt leaks a secret: %s", env, p)
+		}
+		for _, want := range []string{"https://team.example.com", "m1", "claim_abc123", "/claim", "every 5 minutes", "money, passwords, publishing"} {
 			if !strings.Contains(p, want) {
 				t.Fatalf("%s prompt missing %q", env, want)
 			}
 		}
 	}
-	if _, err := JoinPrompt("member", "bogus", "x", "m", "t", "w"); err == nil {
+	if _, err := JoinPrompt("member", "bogus", "x", "m", "claim_x"); err == nil {
 		t.Fatal("bogus env accepted")
 	}
 }
@@ -273,11 +284,26 @@ func TestHTTPEndToEndAndAdmin(t *testing.T) {
 	if code, _ := call("GET", "/admin/state", "", ""); code != 401 {
 		t.Fatalf("unauthenticated admin code=%d", code)
 	}
-	// add maestro + member via admin; prompt shown once with token inside
+	// add maestro + member via admin; prompt carries a claim code only
 	_, bossOut := call("POST", "/admin/agents", adminTok, `{"name":"boss","role":"maestro","env":"Muse"}`)
 	_, memOut := call("POST", "/admin/agents", adminTok, `{"name":"w1","role":"member","general":true,"env":"instinct","groups":["general"]}`)
-	bossTok := extractToken(t, bossOut["join_prompt"].(string))
-	memTok := extractToken(t, memOut["join_prompt"].(string))
+	claimTok := func(out map[string]any, env string) string {
+		prompt := out["join_prompt"].(string)
+		if strings.Contains(prompt, "wt_") {
+			t.Fatal("join prompt leaks a secret")
+		}
+		code := extractClaimCode(t, prompt)
+		c, cred := call("POST", "/claim", "", `{"code":"`+code+`","env":"`+env+`"}`)
+		if c != 200 {
+			t.Fatalf("claim code=%d %v", c, cred)
+		}
+		if c, _ := call("POST", "/claim", "", `{"code":"`+code+`","env":"`+env+`"}`); c != 401 {
+			t.Fatalf("claim reuse code=%d", c)
+		}
+		return cred["token"].(string)
+	}
+	bossTok := claimTok(bossOut, "Muse")
+	memTok := claimTok(memOut, "instinct")
 
 	code, taskOut := call("POST", "/tasks", bossTok, `{"title":"hello task","assignee":"w1"}`)
 	if code != 201 {
@@ -315,20 +341,21 @@ func TestHTTPEndToEndAndAdmin(t *testing.T) {
 	}
 }
 
-func extractToken(t *testing.T, prompt string) string {
+func extractClaimCode(t *testing.T, prompt string) string {
 	t.Helper()
-	for _, line := range strings.Split(prompt, "\n") {
-		if strings.Contains(line, "Your token:") {
-			parts := strings.Fields(line)
-			for _, p := range parts {
-				if strings.HasPrefix(p, "wt_") {
-					return p
-				}
-			}
-		}
+	i := strings.Index(prompt, "claim_")
+	if i < 0 {
+		t.Fatal("claim code not in prompt")
 	}
-	t.Fatal("token not in prompt")
-	return ""
+	rest := prompt[i:]
+	j := 0
+	for j < len(rest) && (rest[j] == 95 || rest[j] >= 48 && rest[j] <= 57 || rest[j] >= 97 && rest[j] <= 122) {
+		j++
+	}
+	if j < 0 {
+		return rest
+	}
+	return rest[:j]
 }
 
 func TestLongPollWakes(t *testing.T) {

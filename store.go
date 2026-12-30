@@ -28,6 +28,10 @@ type Agent struct {
 	WakeSecret string    `json:"wake_secret"`
 	WakeURL    string    `json:"wake_url,omitempty"`
 	Groups     []string  `json:"groups,omitempty"`
+	ClaimHash  string    `json:"claim_hash,omitempty"`
+	ClaimEnv   string    `json:"claim_env,omitempty"`
+	ClaimExp   time.Time `json:"claim_expires,omitempty"`
+	ClaimTries int       `json:"claim_tries,omitempty"`
 	Presence   string    `json:"presence"` // free | busy
 	LastSeen   time.Time `json:"last_seen"`
 	CreatedAt  time.Time `json:"created_at"`
@@ -88,16 +92,17 @@ type data struct {
 }
 
 type Store struct {
-	mu       sync.Mutex
-	path     string
-	d        data
-	version  int64
-	changed  chan struct{}
-	ClaimTTL time.Duration
+	mu           sync.Mutex
+	path         string
+	d            data
+	version      int64
+	changed      chan struct{}
+	ClaimTTL     time.Duration
+	ClaimCodeTTL time.Duration
 }
 
 func OpenStore(path string) (*Store, error) {
-	s := &Store{path: path, changed: make(chan struct{}), ClaimTTL: 2 * time.Hour}
+	s := &Store{path: path, changed: make(chan struct{}), ClaimTTL: 2 * time.Hour, ClaimCodeTTL: 10 * time.Minute}
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return s, nil
@@ -213,11 +218,12 @@ func (s *Store) AddAgent(name, role string, caps []string, general bool, env str
 			}
 		}
 	}
-	token := randToken()
+	code := randClaimCode()
 	a := &Agent{
 		ID: s.nextID("agent"), Name: name, Role: role, Caps: caps, General: general,
-		Env: env, TokenHash: hashToken(token), WakeSecret: randToken(),
-		Groups: groups, Presence: "free", CreatedAt: time.Now().UTC(),
+		Env: env, Groups: groups, Presence: "free", CreatedAt: time.Now().UTC(),
+		ClaimHash: hashToken(code), ClaimEnv: env,
+		ClaimExp: time.Now().UTC().Add(s.claimTTL()),
 	}
 	s.d.Agents = append(s.d.Agents, a)
 	for _, g := range groups {
@@ -226,7 +232,7 @@ func (s *Store) AddAgent(name, role string, caps []string, general bool, env str
 	if err := s.saveLocked(); err != nil {
 		return nil, "", err
 	}
-	return a, token, nil
+	return a, code, nil
 }
 
 func (s *Store) ensureGroupLocked(g string) {
@@ -247,7 +253,7 @@ func (s *Store) Auth(token string) (*Agent, bool) {
 	defer s.mu.Unlock()
 	h := hashToken(token)
 	for _, a := range s.d.Agents {
-		if a.TokenHash == h {
+		if a.TokenHash != "" && a.TokenHash == h {
 			if time.Since(a.LastSeen) > time.Minute {
 				a.LastSeen = time.Now().UTC()
 				_ = s.saveQuietLocked()
@@ -266,13 +272,19 @@ func (s *Store) RotateToken(id string) (string, error) {
 	if a == nil {
 		return "", ErrNotFound
 	}
-	token := randToken()
-	a.TokenHash = hashToken(token)
-	a.WakeSecret = randToken()
+	bak := *a
+	code := randClaimCode()
+	a.TokenHash = ""
+	a.WakeSecret = ""
+	a.ClaimHash = hashToken(code)
+	a.ClaimEnv = a.Env
+	a.ClaimExp = time.Now().UTC().Add(s.claimTTL())
+	a.ClaimTries = 0
 	if err := s.saveLocked(); err != nil {
+		*a = bak
 		return "", err
 	}
-	return token, nil
+	return code, nil
 }
 
 func (s *Store) RemoveAgent(id string) error {

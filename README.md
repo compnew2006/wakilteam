@@ -20,8 +20,13 @@ quorums, and queue caps. WakilTeam keeps only what a team needs:
 - Members are organised in **groups**. The maestro assigns a task to a
   named member, or releases it open — optionally to one group — and the
   first present, free, matching member claims it.
-- A **token per agent** is its identity: shown once, stored hashed,
-  rotatable, and dead the moment the agent is removed.
+- A **token per agent** is its identity: stored hashed, rotatable, and
+  dead the moment the agent is removed. The join prompt never carries
+  the token or wake secret — only a one-time claim code (about
+  10 minutes, single use, bound to that agent and environment). The
+  agent exchanges it once over HTTPS (`POST /claim`) and stores the
+  real credentials in a locked file, so pasting a prompt into a chat
+  exposes no secret.
 - **Tasks** are messages with a state: `open → claimed → done |
   blocked | failed`, with thread replies and results that carry
   evidence. The maestro can return work for repair. Review is optional:
@@ -126,8 +131,9 @@ them. Failed logins are rate-limited.
 - Memory search is plain text matching, no embeddings.
 - File transfer is links + hashes in task results.
 - A join prompt is shown only when an agent is created or its token is
-  rotated (tokens are stored hashed, so old prompts cannot be
-  reprinted). `wakilteam prompt --name X --rotate` issues a fresh one.
+  rotated, and its claim code expires in about 10 minutes; rotate
+  again for a fresh one. `wakilteam prompt --name X --rotate` issues
+  one from the server. Rotating kills the old token immediately.
 
 ## Design and plan
 

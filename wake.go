@@ -14,7 +14,7 @@ import (
 // only the event type and id, never task or message bodies.
 func wakeAgents(targets []*Agent, eventType, id string) {
 	for _, a := range targets {
-		if a.WakeURL == "" {
+		if a.WakeURL == "" || a.WakeSecret == "" {
 			continue
 		}
 		go func(a *Agent) {

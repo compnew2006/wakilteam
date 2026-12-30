@@ -60,7 +60,7 @@ func serve(args []string) {
 		}
 		log.Printf("team data exists but no admin password is set: one-time setup code written to %s", codePath)
 	}
-	srv := &Server{store: store, serverURL: publicURL}
+	srv := &Server{store: store, serverURL: publicURL, claimLimiter: newIPLimiter(20, time.Minute)}
 	log.Printf("wakilteam listening on %s (data %s)", *addr, *dataPath)
 	server := &http.Server{Addr: *addr, Handler: srv.routes(), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(server.ListenAndServe())
@@ -87,11 +87,11 @@ func promptCmd(args []string) {
 	}
 	for _, a := range store.Agents() {
 		if a.Name == *name {
-			token, err := store.RotateToken(a.ID)
+			code, err := store.RotateTokenEnv(a.ID, *env)
 			if err != nil {
 				log.Fatal(err)
 			}
-			p, err := JoinPrompt(a.Role, *env, strings.TrimRight(*url, "/"), a.Name, token, a.WakeSecret)
+			p, err := JoinPrompt(a.Role, *env, strings.TrimRight(*url, "/"), a.Name, code)
 			if err != nil {
 				log.Fatal(err)
 			}

@@ -95,7 +95,7 @@ td{border:0;padding:.22rem .45rem}.grid{grid-template-columns:1fr}}
 <button class="primary" onclick="addAgent()">Add + join prompt</button>
 </div>
 <textarea id="prompt" hidden readonly></textarea>
-<div class="row"><button id="copy" hidden onclick="copyPrompt()">Copy prompt</button></div>
+<div class="row"><button id="copy" hidden onclick="copyPrompt()">Copy prompt</button><span id="claim-note" class="meta"></span><button id="cancel-claim" class="danger" hidden onclick="cancelClaim()">Cancel claim code</button></div>
 </section>
 
 <section class="card"><h2>Groups</h2><div id="groups"></div>
@@ -158,10 +158,12 @@ async function load(){
   <span class="name">${esc(a.name)}</span><span class="badge b-${esc(a.role)}">${esc(a.role)}</span></div>
   <div class="meta"><span class="dot d-${esc(a.state)}"></span>${esc(a.state)} · last seen ${rel(a.last_seen)}<br>
   ${a.general?'general member':esc((a.caps||[]).join(', ')||'no capabilities')} · ${esc(a.env)}
-  ${a.current_task?'<br>on: '+esc(a.current_task):''}</div>
+  ${a.current_task?'<br>on: '+esc(a.current_task):''}
+  ${a.claim_pending?'<br>claim code pending, expires '+rel(a.claim_expires_at).replace(' ago','')+' from issue':''}</div>
   <div>${(a.groups||[]).map(g=>`<span class="chip">${esc(g)}<button title="Leave group" data-act="leave" data-id="${esc(a.id)}" data-group="${esc(g)}">×</button></span>`).join('')||'<span class="meta">no groups</span>'}</div>
   <div class="row"><button data-act="move" data-id="${esc(a.id)}">Move groups</button>
   <button data-act="rotate" data-id="${esc(a.id)}">Rotate token</button>
+  ${a.claim_pending?`<button class="danger" data-act="cancelclaim" data-id="${esc(a.id)}">Cancel claim code</button>`:''}
   <button class="danger" data-act="remove" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Remove</button></div></div>`).join('')
   :'<div class="empty">No agents yet. Add your maestro first, then members.</div>';
  $('groups').innerHTML=(d.groups||[]).length?(d.groups).map(g=>{
@@ -181,16 +183,28 @@ async function load(){
   :'<div class="empty">No memories yet.</div>';
 }
 const csv=id=>$(id).value.split(',').map(s=>s.trim()).filter(Boolean);
-function showPrompt(p){const t=$('prompt');t.value=p;t.hidden=false;$('copy').hidden=false;t.scrollIntoView({behavior:'smooth',block:'center'});}
+let claimTimer=null,claimAgent=null;
+function showPrompt(p,expires,agentId){const t=$('prompt');t.value=p;t.hidden=false;$('copy').hidden=false;
+ claimAgent=agentId||null;$('cancel-claim').hidden=!claimAgent;
+ clearInterval(claimTimer);
+ const tick=()=>{const left=Math.max(0,Math.round((new Date(expires)-Date.now())/1000));
+  $('claim-note').textContent=!expires?'':left>0?('One-time claim code in this prompt expires in '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' — paste it to the agent now. No secret is in the prompt.'):'Claim code expired — rotate the token for a fresh prompt.';
+  if(left<=0){clearInterval(claimTimer);$('cancel-claim').hidden=true;}};
+ tick();if(expires)claimTimer=setInterval(tick,1000);
+ t.scrollIntoView({behavior:'smooth',block:'center'});}
+async function cancelClaim(){if(!claimAgent)return;try{await api(`/admin/agents/${claimAgent}/cancel-claim`,{method:'POST',body:'{}'});
+ $('claim-note').textContent='Claim code cancelled.';$('cancel-claim').hidden=true;clearInterval(claimTimer);
+ $('prompt').value='';$('prompt').hidden=true;$('copy').hidden=true;load();}catch(e){alert(e.message);}}
+async function cancelClaimCard(id){try{await api(`/admin/agents/${id}/cancel-claim`,{method:'POST',body:'{}'});load();}catch(e){alert(e.message);}}
 async function copyPrompt(){await navigator.clipboard.writeText($('prompt').value);$('copy').textContent='Copied';
  setTimeout(()=>$('copy').textContent='Copy prompt',1500);}
 async function addAgent(){try{const d=await api('/admin/agents',{method:'POST',body:JSON.stringify({
  name:$('n-name').value,role:$('n-role').value,caps:csv('n-caps'),general:$('n-general').checked,
- env:$('n-env').value,groups:csv('n-groups')})});showPrompt(d.join_prompt);load();}catch(e){alert(e.message);}}
+ env:$('n-env').value,groups:csv('n-groups')})});showPrompt(d.join_prompt,d.claim_expires_at,d.agent&&d.agent.id);load();}catch(e){alert(e.message);}}
 async function moveAgent(id){const g=prompt('Groups, comma separated');if(g===null)return;
  try{await api(`/admin/agents/${id}/groups`,{method:'POST',body:JSON.stringify({groups:g.split(',').map(s=>s.trim()).filter(Boolean)})});load();}catch(e){alert(e.message);}}
 async function leaveGroup(id,g){try{await api(`/admin/agents/${id}/leave-group`,{method:'POST',body:JSON.stringify({group:g})});load();}catch(e){alert(e.message);}}
-async function rotateAgent(id){try{const d=await api(`/admin/agents/${id}/rotate`,{method:'POST',body:'{}'});showPrompt(d.join_prompt);}catch(e){alert(e.message);}}
+async function rotateAgent(id){try{const d=await api(`/admin/agents/${id}/rotate`,{method:'POST',body:'{}'});showPrompt(d.join_prompt,d.claim_expires_at,d.agent_id);}catch(e){alert(e.message);}}
 async function removeAgent(id,name){if(!confirm('Remove '+name+' from the team? Its token stops immediately.'))return;
  try{await api(`/admin/agents/${id}/remove`,{method:'POST',body:'{}'});load();}catch(e){alert(e.message);}}
 async function addGroup(){try{await api('/admin/groups',{method:'POST',body:JSON.stringify({name:$('g-name').value})});$('g-name').value='';load();}catch(e){alert(e.message);}}
@@ -198,7 +212,7 @@ async function cancelTask(id){try{await api(`/admin/tasks/${id}/cancel`,{method:
 async function delMem(id){try{await api(`/admin/memory/${id}`,{method:'DELETE'});load();}catch(e){alert(e.message);}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
  const{id,name,group}=b.dataset;
- ({move:()=>moveAgent(id),rotate:()=>rotateAgent(id),remove:()=>removeAgent(id,name),
+ ({move:()=>moveAgent(id),rotate:()=>rotateAgent(id),remove:()=>removeAgent(id,name),cancelclaim:()=>cancelClaimCard(id),
    leave:()=>leaveGroup(id,group),cancel:()=>cancelTask(id),delmem:()=>delMem(id)})[b.dataset.act]?.();});
 boot();setInterval(()=>{if(!$('app').hidden)load().catch(()=>{});},15000);
 </script></body></html>
