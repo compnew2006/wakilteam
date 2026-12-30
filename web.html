@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WakilTeam control</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:1rem;max-width:60rem}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.35rem;text-align:left}
+input,select,button{margin:.15rem;padding:.35rem}textarea{width:100%;height:14rem}
+.absent{color:#999}.busy{color:#b60}.free{color:#080}
+</style></head><body>
+<h1>WakilTeam control</h1>
+<div id="login"><label>Admin token <input id="tok" type="password"></label>
+<button onclick="login()">Open</button></div>
+<div id="app" hidden>
+<h2>Agents</h2><div id="agents"></div>
+<h2>Add agent</h2>
+<input id="n-name" placeholder="name">
+<select id="n-role"><option>member</option><option>maestro</option></select>
+<input id="n-caps" placeholder="capabilities, comma separated">
+<label><input id="n-general" type="checkbox"> general</label>
+<select id="n-env"><option>Muse</option><option>instinct</option><option>generic</option></select>
+<input id="n-groups" placeholder="groups, comma separated">
+<button onclick="addAgent()">Add + show join prompt</button>
+<textarea id="prompt" hidden readonly></textarea>
+<button id="copy" hidden onclick="navigator.clipboard.writeText(document.getElementById('prompt').value)">Copy prompt</button>
+<h2>Groups</h2><div id="groups"></div>
+<input id="g-name" placeholder="new group"><button onclick="addGroup()">Add group</button>
+<h2>Tasks</h2><div id="tasks"></div>
+<h2>Recent messages</h2><div id="messages"></div>
+<h2>Memories</h2><div id="memories"></div>
+</div>
+<script>
+let tok=sessionStorage.getItem('wt_admin')||'';
+const H=()=>({Authorization:'Bearer '+tok,'Content-Type':'application/json'});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function login(){tok=document.getElementById('tok').value;sessionStorage.setItem('wt_admin',tok);load();}
+async function load(){
+ const r=await fetch('/admin/state',{headers:H()});
+ if(!r.ok){alert('bad admin token');return;}
+ const d=await r.json();
+ document.getElementById('login').hidden=true;document.getElementById('app').hidden=false;
+ document.getElementById('agents').innerHTML='<table><tr><th>Name</th><th>Role</th><th>Caps</th><th>State</th><th>Last seen</th><th>Task</th><th>Groups</th><th>Actions</th></tr>'+
+  d.agents.map(a=>`<tr><td>${esc(a.name)}</td><td>${esc(a.role)}</td><td>${a.general?'general':esc((a.caps||[]).join(', '))}</td>
+  <td class="${esc(a.state)}">${esc(a.state)}</td><td>${esc(a.last_seen)}</td><td>${esc(a.current_task)}</td><td>${esc((a.groups||[]).join(', '))}</td>
+  <td><button onclick="moveAgent('${a.id}')">Move groups</button>
+  <button onclick="rotateAgent('${a.id}')">Rotate token</button>
+  <button onclick="removeAgent('${a.id}','${esc(a.name)}')">Remove</button></td></tr>`).join('')+'</table>';
+ document.getElementById('groups').textContent=(d.groups||[]).join(', ')||'none';
+ document.getElementById('tasks').innerHTML='<table><tr><th>Title</th><th>State</th><th>Assignee</th><th>Claimed by</th><th></th></tr>'+
+  (d.tasks||[]).map(t=>`<tr><td>${esc(t.title)}</td><td>${esc(t.state)}</td><td>${esc(t.assignee)}</td><td>${esc(t.claimed_by)}</td>
+  <td><button onclick="cancelTask('${t.id}')">Cancel</button></td></tr>`).join('')+'</table>';
+ document.getElementById('messages').innerHTML=(d.messages||[]).map(m=>`<div><b>${esc(m.from)}</b> → ${esc(m.to_agent||m.to_group||'team')}: ${esc(m.body)}</div>`).join('');
+ document.getElementById('memories').innerHTML=(d.memories||[]).map(m=>`<div>[${esc(m.scope)}${m.group?':'+esc(m.group):''}] ${esc(m.author)}: ${esc(m.text)} <button onclick="delMem('${m.id}')">Delete</button></div>`).join('');
+}
+const csv=id=>document.getElementById(id).value.split(',').map(s=>s.trim()).filter(Boolean);
+async function addAgent(){
+ const r=await fetch('/admin/agents',{method:'POST',headers:H(),body:JSON.stringify({
+  name:document.getElementById('n-name').value,role:document.getElementById('n-role').value,
+  caps:csv('n-caps'),general:document.getElementById('n-general').checked,
+  env:document.getElementById('n-env').value,groups:csv('n-groups')})});
+ const d=await r.json(); if(!r.ok){alert(d.error);return;}
+ const p=document.getElementById('prompt');p.value=d.join_prompt;p.hidden=false;
+ document.getElementById('copy').hidden=false;load();
+}
+async function moveAgent(id){const g=prompt('Groups, comma separated');if(g===null)return;
+ await fetch(`/admin/agents/${id}/groups`,{method:'POST',headers:H(),body:JSON.stringify({groups:g.split(',').map(s=>s.trim()).filter(Boolean)})});load();}
+async function rotateAgent(id){const r=await fetch(`/admin/agents/${id}/rotate`,{method:'POST',headers:H(),body:'{}'});
+ const d=await r.json();const p=document.getElementById('prompt');p.value=d.join_prompt||d.error;p.hidden=false;
+ document.getElementById('copy').hidden=false;}
+async function removeAgent(id,name){if(!confirm('Remove '+name+' from the team? Its token stops immediately.'))return;
+ await fetch(`/admin/agents/${id}/remove`,{method:'POST',headers:H(),body:'{}'});load();}
+async function addGroup(){await fetch('/admin/groups',{method:'POST',headers:H(),body:JSON.stringify({name:document.getElementById('g-name').value})});load();}
+async function cancelTask(id){await fetch(`/admin/tasks/${id}/cancel`,{method:'POST',headers:H(),body:'{}'});load();}
+async function delMem(id){await fetch(`/admin/memory/${id}`,{method:'DELETE',headers:H()});load();}
+if(tok)load();
+</script></body></html>

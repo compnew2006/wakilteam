@@ -1,0 +1,395 @@
+package main
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+func testStore(t *testing.T) *Store {
+	t.Helper()
+	s, err := OpenStore(filepath.Join(t.TempDir(), "data.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func mustAgent(t *testing.T, s *Store, name, role string, caps []string, general bool, groups []string) (*Agent, string) {
+	t.Helper()
+	a, tok, err := s.AddAgent(name, role, caps, general, "generic", groups)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a, tok
+}
+
+func TestTokenAuthRotateRemove(t *testing.T) {
+	s := testStore(t)
+	a, tok := mustAgent(t, s, "m1", "member", nil, true, nil)
+	if _, ok := s.Auth(tok); !ok {
+		t.Fatal("auth failed")
+	}
+	raw, _ := os.ReadFile(s.path)
+	if strings.Contains(string(raw), tok) {
+		t.Fatal("plaintext token stored")
+	}
+	tok2, err := s.RotateToken(a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.Auth(tok); ok {
+		t.Fatal("old token still works after rotate")
+	}
+	if _, ok := s.Auth(tok2); !ok {
+		t.Fatal("new token fails")
+	}
+	if err := s.RemoveAgent(a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.Auth(tok2); ok {
+		t.Fatal("removed agent token still works")
+	}
+}
+
+func TestPersistenceAndGroupMove(t *testing.T) {
+	s := testStore(t)
+	a, tok := mustAgent(t, s, "m1", "member", []string{"review"}, false, []string{"reviewers"})
+	if err := s.SetAgentGroups(a.ID, []string{"video"}); err != nil {
+		t.Fatal(err)
+	}
+	s2, err := OpenStore(s.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := s2.Auth(tok)
+	if !ok || len(got.Groups) != 1 || got.Groups[0] != "video" {
+		t.Fatalf("reload/move broken: %+v ok=%v", got, ok)
+	}
+}
+
+func TestTaskEligibilityAndClaimRace(t *testing.T) {
+	s := testStore(t)
+	maestro, _ := mustAgent(t, s, "boss", "maestro", nil, false, nil)
+	rev, _ := mustAgent(t, s, "rev", "member", []string{"review"}, false, nil)
+	vid, _ := mustAgent(t, s, "vid", "member", []string{"video"}, false, nil)
+	gen, _ := mustAgent(t, s, "gen", "member", nil, true, nil)
+
+	tagged, _ := s.CreateTask(maestro, "review PR", "", "review", "", "")
+	if err := s.Claim(tagged.ID, vid); err == nil {
+		t.Fatal("video member claimed review task")
+	}
+	// race: rev vs gen, exactly one wins
+	var wg sync.WaitGroup
+	results := make(chan error, 2)
+	for _, a := range []*Agent{rev, gen} {
+		wg.Add(1)
+		go func(a *Agent) { defer wg.Done(); results <- s.Claim(tagged.ID, a) }(a)
+	}
+	wg.Wait()
+	close(results)
+	wins := 0
+	for err := range results {
+		if err == nil {
+			wins++
+		}
+	}
+	if wins != 1 {
+		t.Fatalf("claim race wins=%d, want 1", wins)
+	}
+	// one task at a time for the winner
+	winner := rev
+	if s.CurrentTask("gen") != "" {
+		winner = gen
+	}
+	other, _ := s.CreateTask(maestro, "another", "", "", "", "")
+	if err := s.Claim(other.ID, winner); err == nil {
+		t.Fatal("second concurrent claim allowed")
+	}
+}
+
+func TestGroupTaskAndNamedAssign(t *testing.T) {
+	s := testStore(t)
+	maestro, _ := mustAgent(t, s, "boss", "maestro", nil, false, nil)
+	in, _ := mustAgent(t, s, "in", "member", nil, true, []string{"video"})
+	out, _ := mustAgent(t, s, "out", "member", nil, true, nil)
+	gt, _ := s.CreateTask(maestro, "clip", "", "", "", "video")
+	if err := s.Claim(gt.ID, out); err == nil {
+		t.Fatal("non-group member claimed group task")
+	}
+	if err := s.Claim(gt.ID, in); err != nil {
+		t.Fatal(err)
+	}
+	nt, _ := s.CreateTask(maestro, "named", "", "anything", "out", "")
+	if err := s.Claim(nt.ID, in); err == nil {
+		t.Fatal("named task claimed by someone else")
+	}
+	if err := s.Claim(nt.ID, out); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDoneMemoryBlockedRepairStale(t *testing.T) {
+	s := testStore(t)
+	maestro, _ := mustAgent(t, s, "boss", "maestro", nil, false, nil)
+	m, _ := mustAgent(t, s, "m", "member", nil, true, nil)
+	task, _ := s.CreateTask(maestro, "job", "", "", "m", "")
+	if err := s.Claim(task.ID, m); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Finish(task.ID, m, "blocked", "need access"); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, x := range s.Inbox(maestro) {
+		if x.ID == task.ID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("blocked task not in maestro inbox")
+	}
+	if err := s.ReturnForRepair(task.ID, maestro, "access granted"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Finish(task.ID, m, "done", "shipped, tests green"); err != nil {
+		t.Fatal(err)
+	}
+	mem := s.SearchMemory(maestro, "shipped")
+	if len(mem) != 1 || mem[0].Scope != "team" {
+		t.Fatalf("done did not save team memory: %+v", mem)
+	}
+	// stale claim reopens
+	s.ClaimTTL = time.Millisecond
+	task2, _ := s.CreateTask(maestro, "job2", "", "", "m", "")
+	if err := s.Claim(task2.ID, m); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(5 * time.Millisecond)
+	s.Inbox(m) // triggers sweep
+	for _, x := range s.Tasks() {
+		if x.ID == task2.ID && x.State != "open" {
+			t.Fatalf("stale claim state=%s", x.State)
+		}
+	}
+}
+
+func TestMessagesAndMemoryScopes(t *testing.T) {
+	s := testStore(t)
+	a, _ := mustAgent(t, s, "a", "member", nil, true, []string{"g1"})
+	b, _ := mustAgent(t, s, "b", "member", nil, true, []string{"g1"})
+	c, _ := mustAgent(t, s, "c", "member", nil, true, nil)
+	m, err := s.SendMessage(a, "b", "", false, "hello b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.MessagesFor(b)) != 1 || len(s.MessagesFor(c)) != 0 {
+		t.Fatal("direct message visibility wrong")
+	}
+	if _, err := s.ReplyMessage(m.ID, b, "hi a"); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.MessagesFor(a)) != 2 {
+		t.Fatal("reply not delivered")
+	}
+	if _, err := s.SendMessage(a, "", "g1", false, "group hi"); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.MessagesFor(c)) != 0 {
+		t.Fatal("group message leaked")
+	}
+	if _, err := s.Remember(a, "private", "", "my secret plan"); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.SearchMemory(b, "secret")) != 0 {
+		t.Fatal("private memory leaked")
+	}
+	gm, err := s.Remember(a, "group", "g1", "group lesson")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.SearchMemory(b, "lesson")) != 1 || len(s.SearchMemory(c, "lesson")) != 0 {
+		t.Fatal("group memory visibility wrong")
+	}
+	if err := s.DeleteMemory(gm.ID, b, false); err == nil {
+		t.Fatal("non-author deleted memory")
+	}
+	if err := s.DeleteMemory(gm.ID, nil, true); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestJoinPromptEnvs(t *testing.T) {
+	for _, env := range []string{"Muse", "instinct", "generic"} {
+		p, err := JoinPrompt("member", env, "https://team.example.com", "m1", "wt_secret", "wt_wake")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"https://team.example.com", "m1", "wt_secret", "every 5 minutes", "money, passwords, publishing"} {
+			if !strings.Contains(p, want) {
+				t.Fatalf("%s prompt missing %q", env, want)
+			}
+		}
+	}
+	if _, err := JoinPrompt("member", "bogus", "x", "m", "t", "w"); err == nil {
+		t.Fatal("bogus env accepted")
+	}
+}
+
+func TestHTTPEndToEndAndAdmin(t *testing.T) {
+	s := testStore(t)
+	srv := &Server{store: s, adminToken: "admin-test", serverURL: "http://test"}
+	ts := httptest.NewServer(srv.routes())
+	defer ts.Close()
+
+	call := func(method, path, token string, body string) (int, map[string]any) {
+		req, _ := http.NewRequest(method, ts.URL+path, strings.NewReader(body))
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		var out map[string]any
+		_ = json.Unmarshal(b, &out)
+		return resp.StatusCode, out
+	}
+
+	if code, _ := call("GET", "/inbox", "", ""); code != 401 {
+		t.Fatalf("unauthenticated inbox code=%d", code)
+	}
+	if code, _ := call("GET", "/admin/state", "", ""); code != 401 {
+		t.Fatalf("unauthenticated admin code=%d", code)
+	}
+	// add maestro + member via admin; prompt shown once with token inside
+	_, bossOut := call("POST", "/admin/agents", "admin-test", `{"name":"boss","role":"maestro","env":"Muse"}`)
+	_, memOut := call("POST", "/admin/agents", "admin-test", `{"name":"w1","role":"member","general":true,"env":"instinct","groups":["general"]}`)
+	bossTok := extractToken(t, bossOut["join_prompt"].(string))
+	memTok := extractToken(t, memOut["join_prompt"].(string))
+
+	code, taskOut := call("POST", "/tasks", bossTok, `{"title":"hello task","assignee":"w1"}`)
+	if code != 201 {
+		t.Fatalf("create task code=%d %v", code, taskOut)
+	}
+	taskID := taskOut["id"].(string)
+	if code, _ := call("POST", "/tasks", memTok, `{"title":"nope"}`); code != 403 {
+		t.Fatalf("member creating task code=%d", code)
+	}
+	if code, _ := call("POST", "/tasks/"+taskID+"/claim", memTok, `{}`); code != 200 {
+		t.Fatalf("claim code=%d", code)
+	}
+	if code, _ := call("POST", "/tasks/"+taskID+"/done", memTok, `{"result":"done with evidence"}`); code != 200 {
+		t.Fatalf("done code=%d", code)
+	}
+	if code, _ := call("POST", "/messages", memTok, `{"to_agent":"boss","body":"finished"}`); code != 201 {
+		t.Fatalf("message code=%d", code)
+	}
+	if code, out := call("GET", "/memory/search?q=evidence", bossTok, ""); code != 200 || len(out["memories"].([]any)) != 1 {
+		t.Fatalf("memory search code=%d out=%v", code, out)
+	}
+	// remove member: token dies
+	_, state := call("GET", "/admin/state", "admin-test", "")
+	var memID string
+	for _, a := range state["agents"].([]any) {
+		if a.(map[string]any)["name"] == "w1" {
+			memID = a.(map[string]any)["id"].(string)
+		}
+	}
+	if code, _ := call("POST", "/admin/agents/"+memID+"/remove", "admin-test", `{}`); code != 200 {
+		t.Fatalf("remove code=%d", code)
+	}
+	if code, _ := call("GET", "/inbox", memTok, ""); code != 401 {
+		t.Fatalf("removed member inbox code=%d", code)
+	}
+}
+
+func extractToken(t *testing.T, prompt string) string {
+	t.Helper()
+	for _, line := range strings.Split(prompt, "\n") {
+		if strings.Contains(line, "Your token:") {
+			parts := strings.Fields(line)
+			for _, p := range parts {
+				if strings.HasPrefix(p, "wt_") {
+					return p
+				}
+			}
+		}
+	}
+	t.Fatal("token not in prompt")
+	return ""
+}
+
+func TestLongPollWakes(t *testing.T) {
+	s := testStore(t)
+	maestro, _ := mustAgent(t, s, "boss", "maestro", nil, false, nil)
+	_, memTok := mustAgent(t, s, "w1", "member", nil, true, nil)
+	srv := &Server{store: s, adminToken: "a", serverURL: "http://test"}
+	ts := httptest.NewServer(srv.routes())
+	defer ts.Close()
+	done := make(chan int, 1)
+	go func() {
+		req, _ := http.NewRequest("GET", ts.URL+"/wait?timeout=10", nil)
+		req.Header.Set("Authorization", "Bearer "+memTok)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			done <- 0
+			return
+		}
+		defer resp.Body.Close()
+		done <- resp.StatusCode
+	}()
+	time.Sleep(100 * time.Millisecond)
+	start := time.Now()
+	if _, err := s.CreateTask(maestro, "wake up", "", "", "w1", ""); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case code := <-done:
+		if code != 200 || time.Since(start) > 3*time.Second {
+			t.Fatalf("long-poll code=%d elapsed=%v", code, time.Since(start))
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("long-poll did not wake")
+	}
+}
+
+func TestWebhookSignedMinimal(t *testing.T) {
+	s := testStore(t)
+	maestro, _ := mustAgent(t, s, "boss", "maestro", nil, false, nil)
+	m, _ := mustAgent(t, s, "w1", "member", nil, true, nil)
+	got := make(chan *http.Request, 1)
+	bodies := make(chan string, 1)
+	recv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies <- string(b)
+		got <- r
+	}))
+	defer recv.Close()
+	if err := s.SetPresence(m.ID, "free", recv.URL); err != nil {
+		t.Fatal(err)
+	}
+	task, _ := s.CreateTask(maestro, "secret title", "secret body", "", "w1", "")
+	wakeAgents(s.targetsForTask(task), "task", task.ID)
+	select {
+	case r := <-got:
+		body := <-bodies
+		if strings.Contains(body, "secret") {
+			t.Fatalf("webhook leaked body: %s", body)
+		}
+		if !strings.HasPrefix(r.Header.Get("X-WakilTeam-Signature"), "sha256=") {
+			t.Fatal("webhook unsigned")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("webhook not delivered")
+	}
+}

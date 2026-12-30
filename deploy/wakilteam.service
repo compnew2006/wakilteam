@@ -1,0 +1,16 @@
+[Unit]
+Description=WakilTeam team bus
+After=network.target
+
+[Service]
+User=wakilteam
+WorkingDirectory=/opt/wakilteam
+ExecStart=/opt/wakilteam/wakilteam serve --addr 127.0.0.1:8790 --data /opt/wakilteam/wakilteam.json --admin-token-file /opt/wakilteam/admin.token --url https://wakilteam.alarkanlibrary.com
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/wakilteam
+
+[Install]
+WantedBy=multi-user.target

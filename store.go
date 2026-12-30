@@ -1,0 +1,339 @@
+package main
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+type Agent struct {
+	ID         string    `json:"id"`
+	Name       string    `json:"name"`
+	Role       string    `json:"role"` // maestro | member
+	Caps       []string  `json:"caps,omitempty"`
+	General    bool      `json:"general"`
+	Env        string    `json:"env"`
+	TokenHash  string    `json:"token_hash"`
+	WakeSecret string    `json:"wake_secret"`
+	WakeURL    string    `json:"wake_url,omitempty"`
+	Groups     []string  `json:"groups,omitempty"`
+	Presence   string    `json:"presence"` // free | busy
+	LastSeen   time.Time `json:"last_seen"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+type Reply struct {
+	From string    `json:"from"`
+	Body string    `json:"body"`
+	At   time.Time `json:"at"`
+}
+
+type Task struct {
+	ID        string    `json:"id"`
+	Title     string    `json:"title"`
+	Body      string    `json:"body"`
+	Tag       string    `json:"tag,omitempty"`
+	Assignee  string    `json:"assignee,omitempty"` // agent name
+	Group     string    `json:"group,omitempty"`
+	State     string    `json:"state"` // open|claimed|done|blocked|failed|cancelled
+	ClaimedBy string    `json:"claimed_by,omitempty"`
+	Result    string    `json:"result,omitempty"`
+	CreatedBy string    `json:"created_by"`
+	Replies   []Reply   `json:"replies,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type Message struct {
+	ID       string    `json:"id"`
+	ThreadID string    `json:"thread_id"`
+	From     string    `json:"from"`
+	ToAgent  string    `json:"to_agent,omitempty"`
+	ToGroup  string    `json:"to_group,omitempty"`
+	Team     bool      `json:"team,omitempty"`
+	Body     string    `json:"body"`
+	At       time.Time `json:"at"`
+}
+
+type Memory struct {
+	ID        string    `json:"id"`
+	Author    string    `json:"author"`
+	Scope     string    `json:"scope"` // private|group|team
+	Group     string    `json:"group,omitempty"`
+	Text      string    `json:"text"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type data struct {
+	Agents   []*Agent   `json:"agents"`
+	Groups   []string   `json:"groups"`
+	Tasks    []*Task    `json:"tasks"`
+	Messages []*Message `json:"messages"`
+	Memories []*Memory  `json:"memories"`
+	Seq      int        `json:"seq"`
+}
+
+type Store struct {
+	mu       sync.Mutex
+	path     string
+	d        data
+	version  int64
+	changed  chan struct{}
+	ClaimTTL time.Duration
+}
+
+func OpenStore(path string) (*Store, error) {
+	s := &Store{path: path, changed: make(chan struct{}), ClaimTTL: 2 * time.Hour}
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return s, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > 0 {
+		if err := json.Unmarshal(b, &s.d); err != nil {
+			return nil, fmt.Errorf("data file corrupt: %w", err)
+		}
+	}
+	return s, nil
+}
+
+// saveLocked writes atomically: tmp file + rename, mode 0600.
+func (s *Store) saveLocked() error {
+	b, err := json.MarshalIndent(s.d, "", " ")
+	if err != nil {
+		return err
+	}
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, s.path); err != nil {
+		return err
+	}
+	_ = os.Chmod(s.path, 0o600)
+	s.version++
+	close(s.changed)
+	s.changed = make(chan struct{})
+	return nil
+}
+
+func (s *Store) nextID(prefix string) string {
+	s.d.Seq++
+	return fmt.Sprintf("%s-%d", prefix, s.d.Seq)
+}
+
+func randToken() string {
+	b := make([]byte, 24)
+	_, _ = rand.Read(b)
+	return "wt_" + hex.EncodeToString(b)
+}
+
+func hashToken(t string) string {
+	h := sha256.Sum256([]byte(t))
+	return hex.EncodeToString(h[:])
+}
+
+func (s *Store) agentByNameLocked(name string) *Agent {
+	for _, a := range s.d.Agents {
+		if a.Name == name {
+			return a
+		}
+	}
+	return nil
+}
+
+func (s *Store) agentByIDLocked(id string) *Agent {
+	for _, a := range s.d.Agents {
+		if a.ID == id {
+			return a
+		}
+	}
+	return nil
+}
+
+var ErrNotFound = errors.New("not found")
+
+func (s *Store) AddAgent(name, role string, caps []string, general bool, env string, groups []string) (*Agent, string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, "", errors.New("name required")
+	}
+	if role != "maestro" && role != "member" {
+		return nil, "", errors.New("role must be maestro or member")
+	}
+	if s.agentByNameLocked(name) != nil {
+		return nil, "", errors.New("agent name already exists")
+	}
+	token := randToken()
+	a := &Agent{
+		ID: s.nextID("agent"), Name: name, Role: role, Caps: caps, General: general,
+		Env: env, TokenHash: hashToken(token), WakeSecret: randToken(),
+		Groups: groups, Presence: "free", CreatedAt: time.Now().UTC(),
+	}
+	s.d.Agents = append(s.d.Agents, a)
+	for _, g := range groups {
+		s.ensureGroupLocked(g)
+	}
+	if err := s.saveLocked(); err != nil {
+		return nil, "", err
+	}
+	return a, token, nil
+}
+
+func (s *Store) ensureGroupLocked(g string) {
+	for _, x := range s.d.Groups {
+		if x == g {
+			return
+		}
+	}
+	s.d.Groups = append(s.d.Groups, g)
+	sort.Strings(s.d.Groups)
+}
+
+func (s *Store) Auth(token string) (*Agent, bool) {
+	if token == "" {
+		return nil, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	h := hashToken(token)
+	for _, a := range s.d.Agents {
+		if a.TokenHash == h {
+			a.LastSeen = time.Now().UTC()
+			_ = s.saveLocked()
+			return a, true
+		}
+	}
+	return nil, false
+}
+
+func (s *Store) RotateToken(id string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.agentByIDLocked(id)
+	if a == nil {
+		return "", ErrNotFound
+	}
+	token := randToken()
+	a.TokenHash = hashToken(token)
+	if err := s.saveLocked(); err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+func (s *Store) RemoveAgent(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.agentByIDLocked(id)
+	if a == nil {
+		return ErrNotFound
+	}
+	out := s.d.Agents[:0]
+	for _, x := range s.d.Agents {
+		if x.ID != id {
+			out = append(out, x)
+		}
+	}
+	s.d.Agents = out
+	for _, t := range s.d.Tasks {
+		if t.ClaimedBy == a.Name && (t.State == "claimed" || t.State == "blocked") {
+			t.State, t.ClaimedBy, t.UpdatedAt = "open", "", time.Now().UTC()
+		}
+		if t.Assignee == a.Name && t.State == "open" {
+			t.Assignee = ""
+		}
+	}
+	return s.saveLocked()
+}
+
+func (s *Store) SetAgentGroups(id string, groups []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.agentByIDLocked(id)
+	if a == nil {
+		return ErrNotFound
+	}
+	a.Groups = groups
+	for _, g := range groups {
+		s.ensureGroupLocked(g)
+	}
+	return s.saveLocked()
+}
+
+func (s *Store) RemoveFromGroup(id, group string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.agentByIDLocked(id)
+	if a == nil {
+		return ErrNotFound
+	}
+	out := a.Groups[:0]
+	for _, g := range a.Groups {
+		if g != group {
+			out = append(out, g)
+		}
+	}
+	a.Groups = out
+	return s.saveLocked()
+}
+
+func (s *Store) AddGroup(name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ensureGroupLocked(strings.TrimSpace(name))
+	return s.saveLocked()
+}
+
+func (s *Store) Agents() []*Agent {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]*Agent(nil), s.d.Agents...)
+}
+
+func (s *Store) Groups() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.d.Groups...)
+}
+
+func (s *Store) SetPresence(agentID, state, wakeURL string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.agentByIDLocked(agentID)
+	if a == nil {
+		return ErrNotFound
+	}
+	if state == "free" || state == "busy" {
+		a.Presence = state
+	}
+	if wakeURL != "" {
+		a.WakeURL = wakeURL
+	}
+	a.LastSeen = time.Now().UTC()
+	return s.saveLocked()
+}
+
+func inGroup(a *Agent, g string) bool {
+	for _, x := range a.Groups {
+		if x == g {
+			return true
+		}
+	}
+	return false
+}
+
+func dataDir(path string) string { return filepath.Dir(path) }
