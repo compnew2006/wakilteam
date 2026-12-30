@@ -18,6 +18,23 @@ func (s *Store) SendMessage(from *Agent, toAgent, toGroup string, team bool, bod
 	if toAgent != "" && s.agentByNameLocked(toAgent) == nil {
 		return nil, errors.New("recipient not found")
 	}
+	if team && from.Role != "maestro" {
+		return nil, errors.New("only the maestro broadcasts to the team")
+	}
+	if toGroup != "" {
+		found := false
+		for _, g := range s.d.Groups {
+			if g == toGroup {
+				found = true
+			}
+		}
+		if !found {
+			return nil, errors.New("group not found")
+		}
+		if from.Role != "maestro" && !inGroup(from, toGroup) {
+			return nil, errors.New("not a member of that group")
+		}
+	}
 	m := &Message{
 		ID: s.nextID("msg"), From: from.Name, ToAgent: toAgent,
 		ToGroup: toGroup, Team: team, Body: body, At: time.Now().UTC(),
@@ -41,6 +58,9 @@ func (s *Store) ReplyMessage(threadID string, from *Agent, body string) (*Messag
 	}
 	if root == nil {
 		return nil, ErrNotFound
+	}
+	if !visibleTo(root, from) {
+		return nil, errors.New("not a participant in this thread")
 	}
 	// Reply goes to the other side of the thread.
 	to := root.From
@@ -69,7 +89,8 @@ func (s *Store) MessagesFor(a *Agent) []*Message {
 	var out []*Message
 	for _, m := range s.d.Messages {
 		if visibleTo(m, a) {
-			out = append(out, m)
+			cp := *m
+			out = append(out, &cp)
 		}
 	}
 	return out
@@ -82,7 +103,12 @@ func (s *Store) RecentMessages(limit int) []*Message {
 	if len(msgs) > limit {
 		msgs = msgs[len(msgs)-limit:]
 	}
-	return append([]*Message(nil), msgs...)
+	out := make([]*Message, 0, len(msgs))
+	for _, m := range msgs {
+		cp := *m
+		out = append(out, &cp)
+	}
+	return out
 }
 
 // --- Memory ---
@@ -144,7 +170,8 @@ func (s *Store) SearchMemory(a *Agent, q string) []*Memory {
 			}
 		}
 		if ok {
-			out = append(out, m)
+			cp := *m
+			out = append(out, &cp)
 		}
 	}
 	return out
@@ -168,5 +195,10 @@ func (s *Store) DeleteMemory(id string, by *Agent, owner bool) error {
 func (s *Store) AllMemories() []*Memory {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]*Memory(nil), s.d.Memories...)
+	out := make([]*Memory, 0, len(s.d.Memories))
+	for _, m := range s.d.Memories {
+		cp := *m
+		out = append(out, &cp)
+	}
+	return out
 }

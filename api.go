@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -41,12 +42,7 @@ func (s *Server) authAgent(w http.ResponseWriter, r *http.Request) *Agent {
 
 func (s *Server) authAdmin(w http.ResponseWriter, r *http.Request) bool {
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if token == "" {
-		if c, err := r.Cookie("wakilteam_admin"); err == nil {
-			token = c.Value
-		}
-	}
-	if s.adminToken == "" || token != s.adminToken {
+	if s.adminToken == "" || subtle.ConstantTimeCompare([]byte(token), []byte(s.adminToken)) != 1 {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "admin token required"})
 		return false
 	}
@@ -305,6 +301,14 @@ func (s *Server) handleWait(w http.ResponseWriter, r *http.Request) {
 	case <-r.Context().Done():
 		return
 	}
+	// Re-authenticate after waking: a removed agent must get nothing.
+	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	fresh, ok := s.store.Auth(token)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bad token"})
+		return
+	}
+	a = fresh
 	writeJSON(w, 200, map[string]any{
 		"tasks":    s.store.Inbox(a),
 		"messages": s.store.MessagesFor(a),

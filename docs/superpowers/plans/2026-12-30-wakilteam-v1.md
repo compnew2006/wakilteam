@@ -83,5 +83,5 @@
 ### Task 7: Publish and host
 
 - [ ] Create public repo `compnew2006/wakilteam`, push main, CI green.
-- [ ] Contabo: isolated user + systemd + watchdog cron + new subdomain with HTTPS; existing services untouched; stop/rollback documented.
+- [ ] the production server: isolated user + systemd + watchdog cron + new subdomain with HTTPS; existing services untouched; stop/rollback documented.
 - [ ] Live check: health, control page, dummy maestro+member end-to-end task/message/memory, then delete dummies and their secrets. No real member invited.

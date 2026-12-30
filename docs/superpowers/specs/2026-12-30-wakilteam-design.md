@@ -1,20 +1,20 @@
 # Simple Team — Design (v0, for owner approval)
 
 A tiny open-source team bus for AI assistants. One maestro, many members.
-Built after a live trial of relaywire (2026-12-30): its ideas worked 9/9,
+Built after a live trial of a similar relay project (2026-12-30): its ideas worked 9/9,
 but its install weighed 551 MB of libraries. This design keeps the proven
 ideas and drops the weight: **one Go binary, one data file, no installs
 for members.**
 
 ## Approaches considered
 
-1. **Depend on Pachat** — rejected by the owner: not open source.
-2. **Build on Demarly** — rejected: FSL licence (not open source,
+1. **Depend on a closed hosted service** — rejected by the owner: not open source.
+2. **Build on a source-available product** — rejected: FSL licence (not open source,
    competing use prohibited), heavy stack, no maestro concept.
-3. **Build on relaywire** — trialled live 2026-12-30, worked 9/9, but
+3. **Build on a similar relay project** — trialled live 2026-12-30, worked 9/9, but
    551 MB of libraries and no maestro/capabilities. Ideas adopted,
    code not.
-4. **Strip WakilMesh down** — rejected: its governance is woven
+4. **Strip the previous system down** — rejected: its governance is woven
    through the code; removing it costs more than writing the small
    thing fresh.
 5. **Write a tiny Go binary ourselves** — chosen: one file, open
@@ -264,5 +264,5 @@ with evidence — not before.
 2. Check-in cadence default (5 minutes? 10?) — cost vs. speed.
 3. Does v1 need the MCP endpoint, or is plain HTTPS + instructions
    enough for Muse and Instinct?
-4. Where does the first real team run: Contabo next to WakilMesh, or
+4. Where does the first real team run: the production server next to the previous system, or
    somewhere separate?

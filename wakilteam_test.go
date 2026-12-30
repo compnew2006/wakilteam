@@ -375,8 +375,12 @@ func TestWebhookSignedMinimal(t *testing.T) {
 		got <- r
 	}))
 	defer recv.Close()
-	if err := s.SetPresence(m.ID, "free", recv.URL); err != nil {
-		t.Fatal(err)
+	// Direct assignment: SetPresence rightly refuses loopback wake URLs.
+	s.mu.Lock()
+	s.agentByIDLocked(m.ID).WakeURL = recv.URL
+	s.mu.Unlock()
+	if err := s.SetPresence(m.ID, "free", "https://127.0.0.1/hook"); err == nil {
+		t.Fatal("loopback wake_url accepted")
 	}
 	task, _ := s.CreateTask(maestro, "secret title", "secret body", "", "w1", "")
 	wakeAgents(s.targetsForTask(task), "task", task.ID)
@@ -391,5 +395,51 @@ func TestWebhookSignedMinimal(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("webhook not delivered")
+	}
+}
+
+func TestReviewFixes(t *testing.T) {
+	s := testStore(t)
+	maestro, _ := mustAgent(t, s, "boss", "maestro", nil, false, nil)
+	a, _ := mustAgent(t, s, "a", "member", nil, true, nil)
+	b, _ := mustAgent(t, s, "b", "member", nil, true, nil)
+	c, _ := mustAgent(t, s, "c", "member", nil, true, nil)
+	// reply injection into others' thread/task refused
+	m, _ := s.SendMessage(a, "b", "", false, "private")
+	if _, err := s.ReplyMessage(m.ID, c, "inject"); err == nil {
+		t.Fatal("thread injection allowed")
+	}
+	task, _ := s.CreateTask(maestro, "job", "", "", "a", "")
+	_ = s.Claim(task.ID, a)
+	if err := s.ReplyTask(task.ID, c, "inject"); err == nil {
+		t.Fatal("task reply injection allowed")
+	}
+	// member cannot broadcast to team or foreign group
+	if _, err := s.SendMessage(a, "", "", true, "all"); err == nil {
+		t.Fatal("member team broadcast allowed")
+	}
+	// finish state guard: done twice refused
+	if err := s.Finish(task.ID, a, "done", "ok"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Finish(task.ID, a, "done", "again"); err == nil {
+		t.Fatal("double done allowed")
+	}
+	// name reuse after removal refused
+	if _, err := s.Remember(b, "private", "", "b secret"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveAgent(b.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.AddAgent("b", "member", nil, true, "generic", nil); err == nil {
+		t.Fatal("removed name reused")
+	}
+	// second maestro and bad env refused before creation
+	if _, _, err := s.AddAgent("boss2", "maestro", nil, false, "generic", nil); err == nil {
+		t.Fatal("second maestro allowed")
+	}
+	if _, _, err := s.AddAgent("x", "member", nil, true, "bogus", nil); err == nil {
+		t.Fatal("bad env allowed")
 	}
 }

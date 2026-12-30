@@ -18,7 +18,7 @@ func wakeAgents(targets []*Agent, eventType, id string) {
 			continue
 		}
 		go func(a *Agent) {
-			body, _ := json.Marshal(map[string]string{"type": eventType, "id": id})
+			body, _ := json.Marshal(map[string]any{"type": eventType, "id": id, "ts": time.Now().Unix()})
 			mac := hmac.New(sha256.New, []byte(a.WakeSecret))
 			mac.Write(body)
 			req, err := http.NewRequest(http.MethodPost, a.WakeURL, bytes.NewReader(body))
@@ -27,7 +27,9 @@ func wakeAgents(targets []*Agent, eventType, id string) {
 			}
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("X-WakilTeam-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
-			client := &http.Client{Timeout: 3 * time.Second}
+			client := &http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			}}
 			resp, err := client.Do(req)
 			if err == nil {
 				resp.Body.Close()

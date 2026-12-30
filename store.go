@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -79,6 +81,7 @@ type data struct {
 	Tasks    []*Task    `json:"tasks"`
 	Messages []*Message `json:"messages"`
 	Memories []*Memory  `json:"memories"`
+	Removed  []string   `json:"removed_names,omitempty"`
 	Seq      int        `json:"seq"`
 }
 
@@ -126,6 +129,22 @@ func (s *Store) saveLocked() error {
 	close(s.changed)
 	s.changed = make(chan struct{})
 	return nil
+}
+
+// saveQuietLocked persists without waking long-polls (presence touches).
+func (s *Store) saveQuietLocked() error {
+	b, err := json.MarshalIndent(s.d, "", " ")
+	if err != nil {
+		return err
+	}
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, s.path); err != nil {
+		return err
+	}
+	return os.Chmod(s.path, 0o600)
 }
 
 func (s *Store) nextID(prefix string) string {
@@ -177,6 +196,21 @@ func (s *Store) AddAgent(name, role string, caps []string, general bool, env str
 	if s.agentByNameLocked(name) != nil {
 		return nil, "", errors.New("agent name already exists")
 	}
+	for _, n := range s.d.Removed {
+		if n == name {
+			return nil, "", errors.New("agent name was used before and cannot be reused")
+		}
+	}
+	if env != "Muse" && env != "instinct" && env != "generic" {
+		return nil, "", errors.New("env must be Muse, instinct, or generic")
+	}
+	if role == "maestro" {
+		for _, a := range s.d.Agents {
+			if a.Role == "maestro" {
+				return nil, "", errors.New("team already has a maestro")
+			}
+		}
+	}
 	token := randToken()
 	a := &Agent{
 		ID: s.nextID("agent"), Name: name, Role: role, Caps: caps, General: general,
@@ -212,9 +246,12 @@ func (s *Store) Auth(token string) (*Agent, bool) {
 	h := hashToken(token)
 	for _, a := range s.d.Agents {
 		if a.TokenHash == h {
-			a.LastSeen = time.Now().UTC()
-			_ = s.saveLocked()
-			return a, true
+			if time.Since(a.LastSeen) > time.Minute {
+				a.LastSeen = time.Now().UTC()
+				_ = s.saveQuietLocked()
+			}
+			cp := *a
+			return &cp, true
 		}
 	}
 	return nil, false
@@ -229,6 +266,7 @@ func (s *Store) RotateToken(id string) (string, error) {
 	}
 	token := randToken()
 	a.TokenHash = hashToken(token)
+	a.WakeSecret = randToken()
 	if err := s.saveLocked(); err != nil {
 		return "", err
 	}
@@ -249,6 +287,7 @@ func (s *Store) RemoveAgent(id string) error {
 		}
 	}
 	s.d.Agents = out
+	s.d.Removed = append(s.d.Removed, a.Name)
 	for _, t := range s.d.Tasks {
 		if t.ClaimedBy == a.Name && (t.State == "claimed" || t.State == "blocked") {
 			t.State, t.ClaimedBy, t.UpdatedAt = "open", "", time.Now().UTC()
@@ -301,7 +340,14 @@ func (s *Store) AddGroup(name string) error {
 func (s *Store) Agents() []*Agent {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]*Agent(nil), s.d.Agents...)
+	out := make([]*Agent, 0, len(s.d.Agents))
+	for _, a := range s.d.Agents {
+		cp := *a
+		cp.Caps = append([]string(nil), a.Caps...)
+		cp.Groups = append([]string(nil), a.Groups...)
+		out = append(out, &cp)
+	}
+	return out
 }
 
 func (s *Store) Groups() []string {
@@ -321,10 +367,36 @@ func (s *Store) SetPresence(agentID, state, wakeURL string) error {
 		a.Presence = state
 	}
 	if wakeURL != "" {
+		if err := validateWakeURL(wakeURL); err != nil {
+			return err
+		}
 		a.WakeURL = wakeURL
 	}
 	a.LastSeen = time.Now().UTC()
 	return s.saveLocked()
+}
+
+// validateWakeURL refuses non-HTTPS and private/loopback targets so the
+// server cannot be used to poke internal services.
+func validateWakeURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return errors.New("wake_url must be an https URL")
+	}
+	host := u.Hostname()
+	if host == "localhost" {
+		return errors.New("wake_url host not allowed")
+	}
+	ips, err := net.LookupIP(host)
+	if err != nil || len(ips) == 0 {
+		return errors.New("wake_url host does not resolve")
+	}
+	for _, ip := range ips {
+		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() {
+			return errors.New("wake_url host not allowed")
+		}
+	}
+	return nil
 }
 
 func inGroup(a *Agent, g string) bool {
