@@ -18,7 +18,9 @@
 - Untagged task: any free member. Tagged task: matching capability or general member.
 - One claimed task per member at a time.
 - Maestro may return finished work for repair; blocked goes to the maestro first.
-- Scheduled check-in cadence default: 5 minutes.
+- Scheduled check-in cadence: every 5 minutes on Instinct (its
+  platform minimum, owner fact 2026-12-30); Muse/generic accounts
+  use the cadence their scheduling budget allows.
 - Tokens shown once, stored as SHA-256 hashes, rotatable, revocable.
 - Sensitive actions (money, passwords, publishing, final deletion, permissions) stop at the owner — stated in join prompts.
 
@@ -69,7 +71,7 @@
 **Files:** Create `prompt.go`, `prompt_test.go`, templates under `prompts/`
 **Interfaces:** `JoinPrompt(role, env, serverURL, name, token string) (string, error)` for env `Muse|instinct|generic`; CLI `wakilteam prompt …` reads store.
 
-- [ ] Write failing tests: each env prompt contains server, name, token, 5-minute scheduled check-in wording for that env, sensitive-action rule, no other agent's token.
+- [ ] Write failing tests: each env prompt contains server, name, token, check-in wording for that env (Instinct: every 5 minutes as platform minimum, no faster wake promised; Muse: account-budget cadence), sensitive-action rule, no other agent's token.
 - [ ] Implement; tests pass; commit.
 
 ### Task 6: Owner control page + main + docs

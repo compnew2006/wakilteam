@@ -15,8 +15,12 @@ from your owner. Do the setup below exactly, then confirm.
 1. Check your inbox once:
    `GET <SERVER_URL>/inbox` with header `Authorization: Bearer <MEMBER_TOKEN>`
    Report what you see (task titles only, never the token).
-2. Create a scheduled check-in in this account that runs every
-   5 minutes with this instruction:
+2. Create a scheduled check-in in this account with this instruction.
+   On Instinct run it every 5 minutes — that is the shortest
+   interval Instinct scheduling allows, so a task can wait up to
+   about one cycle before you see it and no faster wake is
+   promised. On other accounts use the cadence the account's
+   scheduling budget allows:
 
    > Check the team inbox: `GET <SERVER_URL>/inbox` with my member
    > token. If a task is assigned to me or an open task matches me,
@@ -28,7 +32,8 @@ from your owner. Do the setup below exactly, then confirm.
    background process.
 3. Send presence once: `POST <SERVER_URL>/presence` with
    `{"state":"free"}` and the same token header.
-4. Confirm to your owner: joined, check-in scheduled every 5 minutes,
+4. Confirm to your owner: joined, check-in scheduled (every
+   5 minutes on Instinct, its platform minimum),
    inbox checked.
 
 ## Working rules

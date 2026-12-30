@@ -365,7 +365,7 @@ async function refreshConv(scroll){
  const a=d.agent;$('conv-meta').textContent=a.role+' · '+a.state+' · last seen '+rel(a.last_seen);
  if(!convAgent||convAgent.id!==id)return;
  setBubbles($('conv-bubbles'),(d.messages||[]).length?d.messages.map(bubble).join('')
-  :'<div class="empty">No messages yet. Write below — it lands in the agent\'s inbox and wakes it.</div>',scroll);
+  :'<div class="empty">No messages yet. Write below — it lands in the agent\'s inbox and reaches it at its next check-in (about 5 minutes on Instinct).</div>',scroll);
  $('conv-tasks').innerHTML=(d.tasks||[]).length?d.tasks.map(t=>`<div class="taskline">
   <span class="state s-${esc(t.state)}">${esc(t.state)}</span> <b>${esc(t.title)}</b>
   <span class="meta">by ${esc(t.created_by)}${t.assignee?' · assigned '+esc(t.assignee):''}${t.claimed_by?' · claimed '+esc(t.claimed_by):''} · ${rel(t.updated_at)}</span>

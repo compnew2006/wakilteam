@@ -14,24 +14,33 @@ owner. Do the setup below exactly, then confirm.
 1. Read the team: `GET <SERVER_URL>/team` with header
    `Authorization: Bearer <MAESTRO_TOKEN>`
    Report who is present and free.
-2. Create a scheduled check-in in this account that runs every
-   5 minutes with this instruction:
+2. Create a scheduled check-in in this account with this instruction.
+   On Instinct run it every 5 minutes — that is the shortest
+   interval Instinct scheduling allows, so a task can wait up to
+   about one cycle before you see it and no faster wake is
+   promised. On other accounts use the cadence the account's
+   scheduling budget allows:
 
    > Check the team: `GET <SERVER_URL>/team` and finished/blocked
    > tasks with my maestro token. Collect results, reassign anything
-   > stuck or blocked, and report to my owner only what changed.
+   > genuinely stuck or blocked (an Instinct member silent under
+   > about 20 minutes is just between its 5-minute check-ins, not
+   > stuck), and report to my owner only what changed.
    > Never print the token.
 
    This scheduled check-in is how you wake up for team work even after
    this machine sleeps. Do not skip it.
-3. Confirm to your owner: maestro ready, check-in scheduled every
-   5 minutes, team state reported.
+3. Confirm to your owner: maestro ready, check-in scheduled
+   (every 5 minutes on Instinct, its platform minimum), team
+   state reported.
 
 ## Working rules
 
 - Assign each task to a named member, or release it open for the first
   present, free, capability-matching member.
 - Check presence before assigning; do not pile work on an absent member.
+- Instinct members check in every 5 minutes at best, so do not
+  treat one as stuck or absent for silence under about 20 minutes.
 - A result is done when it carries evidence. If it does not, send it
   back for repair as a reply on the same task.
 - Review is optional: send a finished result to another member as a

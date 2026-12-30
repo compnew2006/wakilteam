@@ -256,6 +256,47 @@ func TestJoinPromptEnvs(t *testing.T) {
 	if strings.Contains(hyv, "every 5 minutes") {
 		t.Fatalf("hyv prompt invents a 5-minute schedule: %s", hyv)
 	}
+	// Instinct: 5 minutes is the platform minimum and the prompt must
+	// say so, with no faster wake promised. Muse: cadence follows the
+	// account budget, not a generalised 5 minutes.
+	pi, _ := JoinPrompt("member", "instinct", "https://team.example.com", "m1", "claim_abc123")
+	for _, want := range []string{"every 5 minutes", "shortest interval Instinct", "nothing in this setup promises a faster wake"} {
+		if !strings.Contains(pi, want) {
+			t.Fatalf("instinct prompt missing %q", want)
+		}
+	}
+	pc, _ := JoinPrompt("member", "Muse", "https://team.example.com", "m1", "claim_abc123")
+	if !strings.Contains(pc, "scheduling budget allows") || strings.Contains(pc, "every 5 minutes") {
+		t.Fatalf("Muse prompt must not generalise the 5-minute cadence: %s", pc)
+	}
+	pm, _ := JoinPrompt("maestro", "Muse", "https://team.example.com", "boss", "claim_abc123")
+	if !strings.Contains(pm, "silence shorter than about 20 minutes") ||
+		!strings.Contains(pm, "just between its 5-minute check-ins, not stuck") {
+		t.Fatal("maestro prompt missing Instinct patience rule in rules and scheduled instruction")
+	}
+	pg, _ := JoinPrompt("member", "generic", "https://team.example.com", "m1", "claim_abc123")
+	if !strings.Contains(pg, "shortest cadence the platform allows") {
+		t.Fatal("generic prompt must not mandate a cadence the platform may not allow")
+	}
+	pmi, _ := JoinPrompt("maestro", "instinct", "https://team.example.com", "boss", "claim_abc123")
+	if !strings.Contains(pmi, "shortest interval Instinct allows") {
+		t.Fatal("maestro-on-Instinct prompt missing platform-minimum wording")
+	}
+	// Static texts must carry the same honesty, or they drift.
+	for file, want := range map[string]string{
+		"README.md":                 "shortest scheduling interval is 5 minutes",
+		"prompts/member-prompt.md":  "shortest",
+		"prompts/maestro-prompt.md": "just between its 5-minute check-ins",
+		"web.html":                  "next check-in (about 5 minutes on Instinct)",
+	} {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("%s missing %q", file, want)
+		}
+	}
 	if _, err := JoinPrompt("member", "bogus", "x", "m", "claim_x"); err == nil {
 		t.Fatal("bogus env accepted")
 	}
@@ -477,5 +518,37 @@ func TestReviewFixes(t *testing.T) {
 	}
 	if _, _, err := s.AddAgent("x", "member", nil, true, "bogus", nil); err == nil {
 		t.Fatal("bad env allowed")
+	}
+}
+
+func TestPresenceAbsentThreshold(t *testing.T) {
+	s := testStore(t)
+	a, _, err := s.AddAgent("w1", "member", nil, true, "instinct", []string{"general"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A healthy Instinct member checks in every 5 minutes; even three
+	// missed/delayed cycles must not read as absent.
+	a.LastSeen = time.Now().UTC().Add(-19 * time.Minute)
+	if got := agentView(s, a)["state"]; got == "absent" {
+		t.Fatalf("19m silence shown absent, want present state")
+	}
+	a.LastSeen = time.Now().UTC().Add(-21 * time.Minute)
+	if got := agentView(s, a)["state"]; got != "absent" {
+		t.Fatalf("21m silence state=%v, want absent", got)
+	}
+	// Muse cadence follows the account budget (~15m example in the
+	// prompt), so its absent threshold is wider.
+	c, _, err := s.AddAgent("w2", "member", nil, true, "Muse", []string{"general"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.LastSeen = time.Now().UTC().Add(-40 * time.Minute)
+	if got := agentView(s, c)["state"]; got == "absent" {
+		t.Fatal("Muse member on budget cadence shown absent at 40m")
+	}
+	c.LastSeen = time.Now().UTC().Add(-46 * time.Minute)
+	if got := agentView(s, c)["state"]; got != "absent" {
+		t.Fatalf("Muse 46m silence state=%v, want absent", got)
 	}
 }

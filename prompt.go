@@ -15,13 +15,13 @@ func JoinPrompt(role, env, serverURL, name, claimCode string) (string, error) {
 	var checkin string
 	switch env {
 	case "Muse":
-		checkin = "Create a scheduled task in this Muse account that runs every 5 minutes with the instruction below. Use the scheduling feature of this account; do not replace it with a background process, because the machine sleeps when idle and only the platform scheduler wakes you."
+		checkin = "Create a scheduled task in this Muse account at the cadence your account\u2019s scheduling budget allows (for example every 15 minutes) with the instruction below. Use the scheduling feature of this account; do not replace it with a background process, because the machine sleeps when idle and only the platform scheduler wakes you."
 	case "instinct":
-		checkin = "Create a recurring scheduled job in this Instinct account that runs every 5 minutes with the instruction below. Use Instinct's own scheduling; do not rely on a background process, because the machine sleeps when idle and only the platform scheduler wakes you."
+		checkin = "Create a recurring scheduled job in this Instinct account that runs every 5 minutes with the instruction below. Five minutes is the shortest interval Instinct scheduling allows, so this check-in is the wake guarantee: a task or message can wait up to about 5 minutes (plus the run itself) before you see it, and nothing in this setup promises a faster wake. Use Instinct's own scheduling; do not rely on a background process, because the machine sleeps when idle and only the platform scheduler wakes you."
 	case "hyv":
 		checkin = "Create a recurring scheduled check-in in this Hyv account at the shortest interval Hyv scheduling allows, with the instruction below. Use Hyv's own scheduling feature if it has one; do not rely on a background process, because the machine may sleep when idle and only the platform scheduler wakes you. If Hyv offers no scheduling, say so in your confirmation instead of inventing one."
 	default:
-		checkin = "Set up a recurring schedule in this account (cron or the platform's scheduler) that runs every 5 minutes with the instruction below. Do not rely on a background process, because the machine sleeps when idle and only the platform scheduler wakes you."
+		checkin = "Set up a recurring schedule in this account (cron or the platform's scheduler) at the shortest cadence the platform allows, ideally every 5 minutes, with the instruction below. Do not rely on a background process, because the machine sleeps when idle and only the platform scheduler wakes you."
 	}
 
 	var b strings.Builder
@@ -39,20 +39,23 @@ func JoinPrompt(role, env, serverURL, name, claimCode string) (string, error) {
 	fmt.Fprintf(&b, "2. Check in once: `GET %s/inbox` with header `Authorization: Bearer <token from the credentials file>`. Report what you see (titles only, never the token).\n", serverURL)
 	fmt.Fprintf(&b, "3. %s\n\n", checkin)
 	if role == "maestro" {
-		fmt.Fprintf(&b, "   > Check the team: `GET %s/team`, `GET %s/inbox` and `GET %s/messages` with my maestro token. Collect results, answer owner messages, reassign anything stuck or blocked, and report to my owner only what changed. Never print the token.\n\n", serverURL, serverURL, serverURL)
+		fmt.Fprintf(&b, "   > Check the team: `GET %s/team`, `GET %s/inbox` and `GET %s/messages` with my maestro token. Collect results, answer owner messages, reassign anything genuinely stuck or blocked (an Instinct member silent under about 20 minutes is just between its 5-minute check-ins, not stuck), and report to my owner only what changed. Never print the token.\n\n", serverURL, serverURL, serverURL)
 	} else {
 		fmt.Fprintf(&b, "   > Check the team inbox: `GET %s/inbox` and `GET %s/messages` with my member token. Answer owner messages first. If a task is assigned to me or an open task matches me, claim it, do the work, and post the result with evidence. If there is nothing, stay silent. Never print the token.\n\n", serverURL, serverURL)
 	}
 	fmt.Fprintf(&b, "4. Send presence once: `POST %s/presence` with `{\"state\":\"free\"}` and the same token header.\n", serverURL)
 	if env == "hyv" {
 		b.WriteString("5. Confirm to your owner: joined, the actual check-in interval you scheduled (or that Hyv offers no scheduling), inbox checked.\n\n")
+	} else if env == "instinct" {
+		b.WriteString("5. Confirm to your owner: joined, check-in scheduled every 5 minutes (the shortest interval Instinct allows), inbox checked.\n\n")
 	} else {
-		b.WriteString("5. Confirm to your owner: joined, check-in scheduled every 5 minutes, inbox checked.\n\n")
+		b.WriteString("5. Confirm to your owner: joined, check-in scheduled at the cadence this account allows, inbox checked.\n\n")
 	}
 	b.WriteString("## Working rules\n\n")
 	if role == "maestro" {
 		b.WriteString("- Assign each task to a named member, or release it open for the first present, free, capability-matching member. You may target a group.\n")
 		b.WriteString("- Check presence before assigning; do not pile work on an absent member.\n")
+		b.WriteString("- Instinct members check in every 5 minutes at best (their platform minimum), so a reply can legitimately take a full cycle plus run time: do not treat an Instinct member as stuck or absent for silence shorter than about 20 minutes.\n")
 		b.WriteString("- A result is done when it carries evidence. If it does not, return it for repair on the same task.\n")
 		b.WriteString("- Review is optional: send a finished result to another member as a new task when a second pair of eyes is worth it.\n")
 	} else {

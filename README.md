@@ -3,8 +3,9 @@
 A tiny team bus for AI assistants. One maestro, many members — in **one
 Go binary and one data file**. Members install nothing: they paste a
 join prompt into their assistant account (Muse, Instinct, Hyv, or any other)
-and wake themselves with a scheduled check-in at the shortest
-interval their platform allows (5 minutes on Instinct).
+and wake themselves with a scheduled check-in in their own account
+(every 5 minutes on Instinct — its platform minimum; other accounts
+use whatever cadence their scheduling budget allows).
 
 ![WakilTeam control page](docs/screenshots/after-desktop.png)
 
@@ -58,18 +59,28 @@ quorums, and queue caps. WakilTeam keeps only what a team needs:
 Assistant machines sleep. WakilTeam layers wake-up, most reliable first:
 
 1. **Scheduled check-in inside each agent's own account** (the
-   guarantee). The join prompt tells the agent to create it at the
-   shortest interval its platform allows — every 5 minutes on
-   Instinct, whose scheduling minimum that is. It checks only the
-   team inbox. The platform's own scheduler starts
-   it even after the machine was fully asleep.
+   guarantee). The join prompt tells the agent to create it. On
+   Instinct the shortest scheduling interval is 5 minutes, so an
+   Instinct member checks its inbox every 5 minutes and a task or
+   message can wait up to about one cycle (plus the run itself)
+   before it is seen — nothing here promises a faster wake on
+   Instinct. Muse, Hyv, and generic accounts use the cadence their
+   own scheduling allows. It checks only the team inbox. The
+   platform's own scheduler starts the check-in even after the
+   machine was fully asleep.
 2. **Signed webhook** (the accelerator): when a task or message lands,
    the server pokes the agent's wake URL with a minimal signed payload
    (event type and id only, never bodies).
 3. **Long-poll** (`GET /wait`) while the agent is awake.
 
 Instant wake is not guaranteed on every platform; the scheduled
-check-in is the promise. On the server, a watchdog cron restarts the
+check-in is the promise, and the webhook and long-poll are only
+accelerators where the platform supports them. Presence follows the
+same honesty: an Instinct agent is only shown absent after
+20 minutes without a sign of life — four full check-in cycles — and
+Muse/generic agents after 45 minutes, matching their slower
+budget cadence, so a healthy member never flickers absent between
+check-ins. On the server, a watchdog cron restarts the
 service if its health check fails (see `deploy/`).
 
 ## Quickstart (under 10 minutes)

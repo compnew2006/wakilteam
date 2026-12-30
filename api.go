@@ -73,9 +73,22 @@ func (s *Server) authAdmin(w http.ResponseWriter, r *http.Request) bool {
 
 func agentView(s *Store, a *Agent) map[string]any { return agentViewAdmin(s, a, false) }
 
+// absentAfter is how long an agent may stay silent before it reads
+// absent, sized to its platform's check-in cadence so a healthy member
+// never flickers absent between check-ins: Instinct checks in every
+// 5 minutes (its platform minimum), so 20 minutes is four full cycles;
+// Muse and generic accounts check in at whatever cadence their
+// scheduling budget allows (often ~15 minutes), so they get 45.
+func absentAfter(env string) time.Duration {
+	if env == "instinct" {
+		return 20 * time.Minute
+	}
+	return 45 * time.Minute
+}
+
 func agentViewAdmin(s *Store, a *Agent, admin bool) map[string]any {
 	state := a.Presence
-	if time.Since(a.LastSeen) > 15*time.Minute {
+	if time.Since(a.LastSeen) > absentAfter(a.Env) {
 		state = "absent"
 	}
 	v := map[string]any{
