@@ -59,7 +59,9 @@ func TestWebPageHasNoBrowserDialogs(t *testing.T) {
 		".limitrow{", ".acct .acts{display:grid", "grid-template-columns:repeat(2,minmax(0,1fr))",
 		// Creating a group from either picker saves it on the server at
 		// once; touch targets stay full-size on coarse pointers.
-		"createGroup", "api('/admin/groups'", ".grouppick button{min-height:2.75rem}"} {
+		"createGroup", "api('/admin/groups'",
+		".grouppick button,.acct .acts button,input,select,textarea,.check{min-height:2.75rem}",
+		".chip button::after{content:\"\";position:absolute;inset:-.7rem}"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("tidy manage/agent-card piece missing from web.html: %s", want)
 		}
