@@ -91,6 +91,14 @@ func TestWebPageHasNoBrowserDialogs(t *testing.T) {
 			t.Fatalf("add-task piece missing from web.html: %s", want)
 		}
 	}
+	// Join prompt + countdown hide themselves once the agent
+	// connects: light claim-status poll while the prompt is shown.
+	for _, want := range []string{"hidePrompt", "pollClaim", "claim-status",
+		"connected — join prompt hidden", "setInterval(pollClaim,2000)"} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("claim auto-hide piece missing from web.html: %s", want)
+		}
+	}
 	if strings.Index(page, `id="overlay"`) > strings.Index(page, "<script>") {
 		t.Fatal("modal markup must precede the script in web.html")
 	}

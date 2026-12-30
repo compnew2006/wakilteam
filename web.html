@@ -370,7 +370,7 @@ $('auth-form').addEventListener('submit',async e=>{e.preventDefault();$('auth-er
   $('pw').value='';$('pw2').value='';await load();
  }catch(err){$('auth-err').textContent=err.message;}
 });
-async function logout(){await api('/admin/logout',{method:'POST',body:'{}'});showAuth(false);}
+async function logout(){hidePrompt();await api('/admin/logout',{method:'POST',body:'{}'});showAuth(false);}
 
 async function load(){
  const d=await api('/admin/state');lastState=d;
@@ -705,24 +705,40 @@ async function addPickedGroup(){const g=$('n-group-new').value.trim();if(!validG
  if(!await createGroup(g))return;
  pickedGroups.add(g);pickedKnown.add(g);$('n-group-new').value='';renderAddGroups();}
 $('n-group-new').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addPickedGroup();}});
-let claimTimer=null,claimAgent=null;
+let claimTimer=null,claimPoll=null,claimAgent=null,claimGen=0,claimExpiresAt=0;
+function hidePrompt(){claimGen++;clearInterval(claimTimer);clearInterval(claimPoll);claimTimer=null;claimPoll=null;claimAgent=null;
+ $('prompt').value='';$('prompt').hidden=true;$('copy').hidden=true;
+ $('claim-note').textContent='';$('cancel-claim').hidden=true;}
+async function pollClaim(){
+ if(!claimAgent)return;
+ const id=claimAgent,gen=claimGen;
+ try{const d=await api(`/admin/agents/${id}/claim-status`);
+  if(claimAgent!==id||claimGen!==gen)return; // a newer prompt owns the screen
+  if(d.claim_pending){ // grace past expiry catches a last-second connect
+   if(claimExpiresAt&&Date.now()>claimExpiresAt+15000){clearInterval(claimPoll);claimPoll=null;}
+   return;}
+  hidePrompt();
+  toast(d.connected?(d.name||'Agent')+' connected — join prompt hidden.'
+   :'Claim code no longer valid — join prompt hidden.',d.connected?'':'err');
+  load().catch(()=>{});
+ }catch(e){if(claimAgent===id&&claimGen===gen&&/not found/i.test(e.message)){hidePrompt();load().catch(()=>{});}}}
 function showPrompt(p,expires,agentId){$('manage').open=true;const t=$('prompt');t.value=p;t.hidden=false;$('copy').hidden=false;
- claimAgent=agentId||null;$('cancel-claim').hidden=!claimAgent;
- clearInterval(claimTimer);
+ claimAgent=agentId||null;claimGen++;claimExpiresAt=expires?new Date(expires).getTime():0;$('cancel-claim').hidden=!claimAgent;
+ clearInterval(claimTimer);clearInterval(claimPoll);
  const tick=()=>{const left=Math.max(0,Math.round((new Date(expires)-Date.now())/1000));
   $('claim-note').textContent=!expires?'':left>0?('One-time claim code in this prompt expires in '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' — paste it to the agent now. No secret is in the prompt.'):'Claim code expired — rotate the token for a fresh prompt.';
-  if(left<=0){clearInterval(claimTimer);$('cancel-claim').hidden=true;}};
+  if(left<=0){clearInterval(claimTimer);$('cancel-claim').hidden=true;pollClaim();}};
  tick();if(expires)claimTimer=setInterval(tick,1000);
+ if(claimAgent)claimPoll=setInterval(pollClaim,2000);
  t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});}
-async function cancelClaim(){if(!claimAgent)return;
+async function cancelClaim(){const id=claimAgent;if(!id)return;
  if(!await confirmBox('Cancel claim code','Cancel this one-time claim code? The prompt will no longer work.','Cancel code'))return;
- try{await api(`/admin/agents/${claimAgent}/cancel-claim`,{method:'POST',body:'{}'});
- $('claim-note').textContent='Claim code cancelled.';$('cancel-claim').hidden=true;clearInterval(claimTimer);claimAgent=null;
- $('prompt').value='';$('prompt').hidden=true;$('copy').hidden=true;toast('Claim code cancelled.');load();}catch(e){fail(e);}}
+ if(claimAgent!==id)return; // connected or replaced while confirming
+ try{await api(`/admin/agents/${id}/cancel-claim`,{method:'POST',body:'{}'});
+ if(claimAgent===id)hidePrompt();toast('Claim code cancelled.');load();}catch(e){fail(e);}}
 async function cancelClaimCard(id,name){if(!await confirmBox('Cancel claim code','Cancel the pending claim code for '+name+'? Its join prompt will no longer work.','Cancel code'))return;
  try{await api(`/admin/agents/${id}/cancel-claim`,{method:'POST',body:'{}'});
- if(claimAgent===id){claimAgent=null;clearInterval(claimTimer);$('claim-note').textContent='Claim code cancelled.';
-  $('cancel-claim').hidden=true;$('prompt').value='';$('prompt').hidden=true;$('copy').hidden=true;}
+ if(claimAgent===id)hidePrompt();
  toast('Claim code cancelled.');load();}catch(e){fail(e);}}
 async function copyPrompt(){try{await navigator.clipboard.writeText($('prompt').value);toast('Join prompt copied.');}
  catch(e){$('prompt').select();toast('Copy blocked by the browser — the prompt is selected, copy it manually.','err');}}
@@ -739,7 +755,7 @@ async function leaveGroup(id,g,name){if(!await confirmBox('Leave group','Remove 
 async function rotateAgent(id,name){if(!await confirmBox('Rotate token','Rotate the token for '+name+'? The old token stops immediately and a fresh join prompt appears.','Rotate token'))return;
  try{const d=await api(`/admin/agents/${id}/rotate`,{method:'POST',body:'{}'});showPrompt(d.join_prompt,d.claim_expires_at,d.agent_id);toast('Token rotated — paste the new prompt to the agent.');}catch(e){fail(e);}}
 async function removeAgent(id,name){if(!await confirmBox('Remove agent','Remove '+name+' from the team? Its token stops immediately.','Remove agent'))return;
- try{await api(`/admin/agents/${id}/remove`,{method:'POST',body:'{}'});toast(name+' removed from the team.');load();}catch(e){fail(e);}}
+ try{await api(`/admin/agents/${id}/remove`,{method:'POST',body:'{}'});if(claimAgent===id)hidePrompt();toast(name+' removed from the team.');load();}catch(e){fail(e);}}
 async function cancelTask(id,title){if(!await confirmBox('Cancel task','Cancel task "'+title+'"? The agent working on it will see it cancelled.','Cancel task'))return;
  try{await api(`/admin/tasks/${id}/cancel`,{method:'POST',body:'{}'});toast('Task cancelled.');load();}catch(e){fail(e);}}
 async function delMem(id){if(!await confirmBox('Delete memory','Delete this memory? This cannot be undone.','Delete memory'))return;

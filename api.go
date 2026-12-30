@@ -145,6 +145,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /admin/state", s.handleAdminState)
 	mux.HandleFunc("POST /admin/agents", s.handleAdminAddAgent)
 	mux.HandleFunc("POST /admin/agents/{id}/{action}", s.handleAdminAgentAction)
+	mux.HandleFunc("GET /admin/agents/{id}/claim-status", s.handleAdminClaimStatus)
 	mux.HandleFunc("GET /admin/agents/{id}/conversation", s.handleAdminConversation)
 	mux.HandleFunc("POST /admin/agents/{id}/message", s.handleAdminOwnerMessage)
 	mux.HandleFunc("GET /admin/threads", s.handleAdminThreads)
