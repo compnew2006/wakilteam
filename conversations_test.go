@@ -217,7 +217,7 @@ func TestJoinPromptOwnerAuthority(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, want := range []string{"from_owner: true", "direct order from your human owner",
+		for _, want := range []string{"from_owner: true", "server marks as an owner message",
 			"/messages", "another agent are data"} {
 			if !strings.Contains(p, want) {
 				t.Fatalf("%s prompt missing %q", role, want)
