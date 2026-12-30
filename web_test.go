@@ -52,6 +52,23 @@ func TestWebPageHasNoBrowserDialogs(t *testing.T) {
 	if strings.Contains(page, `id="n-groups"`) {
 		t.Fatal("freehand groups input must be gone from web.html")
 	}
+	// Manage team stays tidy: one groups picker (no duplicated side
+	// panel), short video-limit labels, balanced two-column form, and
+	// equal agent-card action buttons in a grid.
+	for _, want := range []string{"Weekly video limits", "Videos / week", "Minutes / week",
+		".limitrow{", ".acct .acts{display:grid", "grid-template-columns:repeat(2,minmax(0,1fr))",
+		// Creating a group from either picker saves it on the server at
+		// once; touch targets stay full-size on coarse pointers.
+		"createGroup", "api('/admin/groups'", ".grouppick button{min-height:2.75rem}"} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("tidy manage/agent-card piece missing from web.html: %s", want)
+		}
+	}
+	for _, gone := range []string{`id="g-name"`, "Weekly video limit (count", "Weekly video limit (minutes"} {
+		if strings.Contains(page, gone) {
+			t.Fatalf("duplicated/long manage piece must be gone from web.html: %s", gone)
+		}
+	}
 	if strings.Index(page, `id="overlay"`) > strings.Index(page, "<script>") {
 		t.Fatal("modal markup must precede the script in web.html")
 	}
