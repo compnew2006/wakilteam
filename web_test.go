@@ -19,7 +19,7 @@ func TestWebPageHasNoBrowserDialogs(t *testing.T) {
 		}
 	}
 	for _, want := range []string{`id="conv-card"`, `id="conv-input"`, "openConv", "sendOwner",
-		"Discussions", `id="threads"`, `id="thread-filter"`, "renderThreads", "openDiscussion",
+		"Chats", `id="threads"`, "renderThreads", "openDiscussion", "selectAgent", "data-acct", "data-ownerchat", `class="shell"`,
 		"conv-tasks"} {
 		if !strings.Contains(string(controlPage), want) {
 			t.Fatalf("conversation/discussion piece missing from web.html: %s", want)
@@ -35,9 +35,9 @@ func TestWebPageHasNoBrowserDialogs(t *testing.T) {
 			t.Fatalf("responsive-fit rule missing from web.html: %s", want)
 		}
 	}
-	for _, want := range []string{"<option>hyv</option>", "clearAddForm();toast('Agent added"} {
+	for _, want := range []string{"", "clearAddForm();toast('Agent added"} {
 		if !strings.Contains(page, want) {
-			t.Fatalf("hyv environment / add-form clearing missing from web.html: %s", want)
+			t.Fatalf("add-form clearing missing from web.html: %s", want)
 		}
 	}
 	if strings.Index(page, `id="overlay"`) > strings.Index(page, "<script>") {

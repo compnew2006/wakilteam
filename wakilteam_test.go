@@ -235,7 +235,7 @@ func TestMessagesAndMemoryScopes(t *testing.T) {
 }
 
 func TestJoinPromptEnvs(t *testing.T) {
-	for _, env := range []string{"Muse", "instinct", "hyv", "generic"} {
+	for _, env := range []string{"Muse", "instinct", "generic"} {
 		p, err := JoinPrompt("member", env, "https://team.example.com", "m1", "claim_abc123")
 		if err != nil {
 			t.Fatal(err)
@@ -249,13 +249,10 @@ func TestJoinPromptEnvs(t *testing.T) {
 			}
 		}
 	}
-	hyv, err := JoinPrompt("member", "hyv", "https://team.example.com", "h1", "claim_abc123")
-	if err != nil {
-		t.Fatal(err)
+	if _, err := JoinPrompt("member", "hyv", "https://team.example.com", "h1", "claim_abc123"); err == nil {
+		t.Fatal("hyv env still accepted")
 	}
-	if strings.Contains(hyv, "every 5 minutes") {
-		t.Fatalf("hyv prompt invents a 5-minute schedule: %s", hyv)
-	}
+
 	if _, err := JoinPrompt("member", "bogus", "x", "m", "claim_x"); err == nil {
 		t.Fatal("bogus env accepted")
 	}
@@ -461,15 +458,17 @@ func TestReviewFixes(t *testing.T) {
 	if err := s.Finish(task.ID, a, "done", "again"); err == nil {
 		t.Fatal("double done allowed")
 	}
-	// name reuse after removal refused
+	// name reuse after removal succeeds as a fresh identity that
+	// inherits no private memory from the removed agent
 	if _, err := s.Remember(b, "private", "", "b secret"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RemoveAgent(b.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.AddAgent("b", "member", nil, true, "generic", nil); err == nil {
-		t.Fatal("removed name reused")
+	b2, _ := mustAgent(t, s, "b", "member", nil, true, nil)
+	if got := s.SearchMemory(b2, "secret"); len(got) != 0 {
+		t.Fatal("reused name inherited private memory")
 	}
 	// second maestro and bad env refused before creation
 	if _, _, err := s.AddAgent("boss2", "maestro", nil, false, "generic", nil); err == nil {

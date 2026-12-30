@@ -176,10 +176,36 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 @media(max-height:500px) and (orientation:landscape){
  header{position:static}.bubbles{max-height:45dvh}.auth{margin-top:var(--s3)}
 }
+
+/* WindReply-style account shell: accounts | chats | conversation */
+.shell{display:grid;gap:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-card);margin-bottom:clamp(var(--s3),3vw,var(--s5))}
+.pane{min-width:0;display:flex;flex-direction:column;max-height:min(46rem,82dvh)}
+.pane+.pane{border-inline-start:1px solid var(--line)}
+.panehead{display:flex;align-items:center;gap:var(--s2);padding:.7rem .9rem;border-bottom:1px solid var(--line);background:#f0f2f5;flex-wrap:wrap}
+.panehead h2{margin:0;font-size:1rem}.panehead .count{color:var(--accent);font-weight:700;font-size:.85rem}
+.panebody{overflow-y:auto;min-height:0;flex:1}
+.acct{display:flex;gap:.7rem;align-items:flex-start;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.7rem .9rem;cursor:pointer}
+.acct:hover{background:#f5f6f6}.acct.sel{background:#f0f2f5;box-shadow:inset 3px 0 0 var(--accent)}
+.acct .main{flex:1;min-width:0}.acct .nm{font-weight:700;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
+.acct .sub{color:var(--muted);font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct .acts{display:flex;gap:.25rem;flex-wrap:wrap;margin-top:.35rem}
+.acct .acts button{padding:.25rem .55rem;min-height:2rem;font-size:.78rem}
+.chatrow{display:flex;gap:.7rem;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.65rem .9rem;cursor:pointer}
+.chatrow:hover{background:#f5f6f6}.chatrow.sel{background:#f0f2f5;box-shadow:inset 3px 0 0 var(--accent)}
+.chatrow .main{flex:1;min-width:0}.chatrow .lab{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chatrow .prev{color:var(--muted);font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chatrow .when{color:var(--muted);font-size:.72rem;flex:none;text-align:end}
+.winbody{flex:1;min-height:0;display:flex;flex-direction:column;padding:var(--s3);background:var(--canvas)}
+.winbody .bubbles{flex:1;max-height:none}
+.winbody .composer{margin-top:var(--s3)}
+.wintasks{max-height:11rem;overflow-y:auto;padding:0 var(--s3) var(--s3);background:var(--canvas)}
+@media(min-width:1100px){.shell{grid-template-columns:19rem 21rem minmax(0,1fr)}}
+@media(min-width:760px) and (max-width:1099px){.shell{grid-template-columns:17rem minmax(0,1fr)}.pane.win{grid-column:1/-1;border-top:1px solid var(--line)}}
+@media(max-width:759px){.shell{grid-template-columns:minmax(0,1fr)}.pane{max-height:none}.pane+.pane{border-inline-start:0;border-top:1px solid var(--line)}.panebody{overflow:visible}.winbody .bubbles{max-height:55dvh}}
 </style></head><body>
 <div class="wrap">
 <header><div class="logo">W</div><h1>WakilTeam<small>maestro &amp; members, one small team bus</small></h1>
-<nav id="mainnav" hidden><a href="#agents-card">Agents</a><a href="#discussions-card">Discussions</a><a href="#tasks-card">Tasks</a><a href="#manage-card" onclick="document.getElementById('manage').open=true">Manage</a></nav><div class="spacer"></div><span id="who" class="meta"></span>
+<nav id="mainnav" hidden><a href="#agents-card">Agents</a><a href="#discussions-card">Chats</a><a href="#tasks-card">Tasks</a><a href="#manage-card" onclick="document.getElementById('manage').open=true">Manage</a></nav><div class="spacer"></div><span id="who" class="meta"></span>
 <button id="refresh" class="ghost" hidden onclick="load()">Refresh</button>
 <button id="logout" class="ghost" hidden onclick="logout()">Sign out</button></header>
 
@@ -198,31 +224,25 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 <main id="app" hidden>
 <div class="stats" id="stats"></div>
 
-<section class="card" id="agents-card" tabindex="-1"><div class="sechead"><h2>Agents</h2><span class="count" id="agents-count"></span>
-<span class="hint">state, last seen, and who is on what</span><div class="spacer"></div>
+<section class="shell" id="agents-card" tabindex="-1">
+<aside class="pane accounts"><div class="panehead"><h2>Agents</h2><span class="count" id="agents-count"></span><div class="spacer"></div>
 <button class="primary" onclick="openManage()">+ Add agent</button></div>
-<div class="grid" id="agents"></div></section>
-
-<section class="card" id="conv-card" hidden><div class="convhead"><h2 id="conv-title">Conversation</h2>
-<span class="meta" id="conv-meta"></span><div class="spacer"></div>
-<button class="ghost" onclick="closeConv()">Close</button></div>
-<div class="bubbles" id="conv-bubbles"></div>
-<div class="composer"><textarea id="conv-input" placeholder="Write to this agent as the owner… (Enter to send, Shift+Enter for a new line)"></textarea>
+<div class="panebody" id="agents"></div></aside>
+<div class="pane chats" id="discussions-card"><div class="panehead"><h2 id="chats-title">Chats</h2><span class="count" id="threads-count"></span></div>
+<div class="panebody" id="threads"></div></div>
+<div class="pane win" id="conv-card"><div class="panehead"><h2 id="conv-title">Conversation</h2>
+<span class="meta" id="conv-meta" style="margin:0"></span></div>
+<div class="winbody"><div class="bubbles" id="conv-bubbles"><div class="empty">Pick an agent, then a chat.</div></div>
+<div class="composer" id="conv-composer"><button class="ghost" title="Attach a file up to 100MB" onclick="document.getElementById('conv-file').click()">📎</button>
+<input type="file" id="conv-file" hidden onchange="sendFile(this)"><textarea id="conv-input" placeholder="Write to this agent as the owner… (Enter to send, Shift+Enter for a new line)"></textarea>
 <button class="primary" onclick="sendOwner()">Send</button></div>
-<h3 style="margin:1.1rem 0 .4rem;font-size:.95rem">This agent's tasks &amp; replies</h3>
-<div id="conv-tasks"></div></section>
-
-<div class="cols">
-<section class="card" id="discussions-card" tabindex="-1"><div class="sechead"><h2>Discussions</h2><span class="count" id="threads-count"></span>
-<div class="spacer"></div><label style="display:flex;align-items:center;gap:.45rem">Filter
-<select id="thread-filter" onchange="renderThreads()"><option value="">All agents</option></select></label></div>
-<div class="threadlist" id="threads"></div>
-<div id="thread-view" hidden><h3 id="thread-title" style="margin:1rem 0 .3rem;font-size:.98rem"></h3>
-<div class="bubbles" id="thread-bubbles"></div></div></section>
+<div class="meta" id="conv-readonly" hidden>Discussion between agents — read only here. Write to the agent in its Owner chat.</div></div>
+<div class="wintasks"><h3 style="margin:.4rem 0;font-size:.92rem">Files</h3><div id="conv-files"></div>
+<h3 style="margin:.7rem 0 .4rem;font-size:.92rem">This agent's tasks &amp; replies</h3><div id="conv-tasks"></div></div></div>
+</section>
 
 <section class="card" id="tasks-card" tabindex="-1"><div class="sechead"><h2>Tasks</h2><span class="count" id="tasks-count"></span>
 <span class="hint">blocked &amp; open first</span></div><div id="tasks"></div></section>
-</div>
 
 <section class="card" id="manage-card" tabindex="-1"><details class="manage" id="manage">
 <summary>Manage team</summary>
@@ -232,7 +252,7 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 <label>Name<input id="n-name" placeholder="reviewer-1"></label>
 <label>Role<select id="n-role"><option>member</option><option>maestro</option></select></label>
 <label>Capabilities<input id="n-caps" placeholder="review, tests"></label>
-<label>Environment<select id="n-env"><option>Muse</option><option>instinct</option><option>hyv</option><option>generic</option></select></label>
+<label>Environment<select id="n-env"><option>Muse</option><option>instinct</option><option>generic</option></select></label>
 <label class="wide">Groups<input id="n-groups" placeholder="reviewers"></label>
 <label class="check"><input id="n-general" type="checkbox"> General member</label>
 <button class="primary" onclick="addAgent()">Add + join prompt</button>
@@ -260,7 +280,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const H={'Content-Type':'application/json'};
 let setupRequired=false,setupCodeRequired=false;
-let lastState=null,convAgent=null,openThread=null;
+let lastState=null,convAgent=null,openThread=null,selAgent=null,selChat='owner';
 async function api(path,opts={}){const r=await fetch(path,{headers:H,...opts});let d={};try{d=await r.json()}catch(e){}
  if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d;}
 function rel(t){if(!t||t.startsWith('0001'))return'never';const s=(Date.now()-new Date(t))/1e3;
@@ -306,20 +326,22 @@ async function load(){
  $('agents-count').textContent=agents.length?agents.length+' total':'';
  $('tasks-count').textContent=open?open+' open':'';
  if(!agents.length&&!window._manageAutoOpened){window._manageAutoOpened=true;$('manage').open=true;}
- $('agents').innerHTML=agents.length?agents.map(a=>`<div class="agent">
-  <div class="top"><div class="avatar" style="background:${color(a.name)}">${esc(a.name.slice(0,1).toUpperCase())}</div>
-  <button class="name chatbtn" title="Open conversation with ${esc(a.name)}" data-act="chat" data-id="${esc(a.id)}" data-name="${esc(a.name)}">${esc(a.name)}</button><span class="badge b-${esc(a.role)}">${esc(a.role)}</span></div>
-  <div class="meta"><span class="dot d-${esc(a.state)}"></span>${esc(a.state)} · last seen ${rel(a.last_seen)}<br>
-  ${a.general?'general member':esc((a.caps||[]).join(', ')||'no capabilities')} · ${esc(a.env)}
-  ${a.current_task?'<br>on: '+esc(a.current_task):''}
-  ${a.claim_pending?'<br>claim code pending, expires '+rel(a.claim_expires_at).replace(' ago','')+' from issue':''}</div>
-  <div class="chips">${(a.groups||[]).map(g=>`<span class="chip">${esc(g)}<button title="Leave group" data-act="leave" data-id="${esc(a.id)}" data-group="${esc(g)}" data-name="${esc(a.name)}">×</button></span>`).join('')||'<span class="meta">no groups</span>'}</div>
-  <div class="row"><button class="primary" data-act="chat" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Chat</button>
-  <button data-act="move" data-id="${esc(a.id)}" data-name="${esc(a.name)}" data-groups="${esc((a.groups||[]).join(', '))}">Move groups</button>
+ if(!selAgent||!agents.some(a=>a.id===selAgent.id)){const m=agents.find(a=>a.role==='maestro')||agents[0];selAgent=m?{id:m.id,name:m.name}:null;convAgent=selAgent?{...selAgent}:null;selChat='owner';openThread=null;
+  $('chats-title').textContent=selAgent?'Chats · '+selAgent.name:'Chats';
+  $('conv-title').textContent=selAgent?'Owner ↔ '+selAgent.name:'Conversation';
+  $('conv-meta').textContent='';$('conv-composer').hidden=!selAgent;$('conv-readonly').hidden=true;
+  if(!selAgent)$('conv-bubbles').innerHTML='<div class="empty">No agents yet.</div>';}
+ if(selAgent&&!convAgent)convAgent={...selAgent};
+ $('agents').innerHTML=agents.length?agents.map(a=>`<div class="acct ${selAgent&&selAgent.id===a.id?'sel':''}" data-acct="${esc(a.id)}" data-name="${esc(a.name)}" role="button" tabindex="0" title="Open ${esc(a.name)}">
+  <div class="avatar" style="background:${color(a.name)}">${esc(a.name.slice(0,1).toUpperCase())}</div>
+  <div class="main"><div class="nm">${esc(a.name)}<span class="badge b-${esc(a.role)}">${esc(a.role)}</span></div>
+  <div class="sub"><span class="dot d-${esc(a.state)}"></span>${esc(a.state)} · last seen ${rel(a.last_seen)} · ${a.general?'general':esc((a.caps||[]).join(', ')||'no caps')} · ${esc(a.env)}${a.current_task?' · on: '+esc(a.current_task):''}${a.claim_pending?' · claim pending':''}</div>
+  <div class="chips">${(a.groups||[]).map(g=>`<span class="chip">${esc(g)}<button title="Leave group" data-act="leave" data-id="${esc(a.id)}" data-group="${esc(g)}" data-name="${esc(a.name)}">×</button></span>`).join('')||'<span class="meta" style="margin:0">no groups</span>'}</div>
+  <div class="acts"><button data-act="move" data-id="${esc(a.id)}" data-name="${esc(a.name)}" data-groups="${esc((a.groups||[]).join(', '))}">Move groups</button>
   <button data-act="rotate" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Rotate token</button>
   ${a.claim_pending?`<button class="danger" data-act="cancelclaim" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Cancel claim code</button>`:''}
-  <button class="danger" data-act="remove" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Remove</button></div></div>`).join('')
-  :'<div class="empty">No agents yet. Add your maestro first, then members.</div>';
+  <button class="danger" data-act="remove" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Remove</button></div></div></div>`).join('')
+  :'<div class="empty" style="padding:1rem">No agents yet. Add your maestro first, then members.</div>';
  $('groups').innerHTML=(d.groups||[]).length?(d.groups).map(g=>{
    const n=agents.filter(a=>(a.groups||[]).includes(g)).length;
    return `<span class="chip plain">${esc(g)} · ${n}</span>`}).join(''):'<span class="empty">No groups yet.</span>';
@@ -330,12 +352,9 @@ async function load(){
   <td data-label="Assignee">${esc(t.assignee||t.group||'open')}</td><td data-label="Claimed by">${esc(t.claimed_by||'—')}</td>
   <td>${['open','claimed','blocked'].includes(t.state)?`<button data-act="cancel" data-id="${esc(t.id)}" data-title="${esc(t.title)}">Cancel</button>`:''}</td></tr>`).join('')+'</tbody></table>'
   :'<div class="empty">No tasks yet.</div>';
- const f=$('thread-filter'),cur=f.value,names=agents.map(a=>a.name).join('\u0001');
- if(f.dataset.names!==names){f.dataset.names=names;
-  f.innerHTML='<option value="">All agents</option>'+agents.map(a=>`<option ${a.name===cur?'selected':''}>${esc(a.name)}</option>`).join('');}
- renderThreads();
- if(convAgent)refreshConv(false).catch(()=>{});
- if(openThread)refreshThread(false).catch(()=>{});
+ renderThreads();renderFiles();
+ if(selChat==='owner'&&convAgent)refreshConv(false).catch(()=>{});
+ if(selChat!=='owner'&&openThread)refreshThread(false).catch(()=>{});
  $('memories').innerHTML=(d.memories||[]).length?(d.memories).map(m=>
   `<div><span class="txt" dir="auto"><span class="scope">[${esc(m.scope)}${m.group?':'+esc(m.group):''}]</span> <span class="who">${esc(m.author)}</span>: ${esc(m.text)}</span>
   <button class="danger ghost" data-act="delmem" data-id="${esc(m.id)}">Delete</button></div>`).join('')
@@ -353,12 +372,17 @@ function setBubbles(el,html,force){
  el.innerHTML=html;
  if(force||nearBottom)scrollBubbles(el);
  else el.scrollTop=prevTop+(el.scrollHeight-prevH);}
-async function openConv(id,name){convAgent={id,name};$('conv-card').hidden=false;
- $('conv-title').textContent='Conversation with '+name;
- await refreshConv(true);$('conv-card').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
- setTimeout(()=>$('conv-input').focus(),250);}
+function selectAgent(id,name,scroll){
+ selAgent={id,name};convAgent={id,name};selChat='owner';openThread=null;
+ $('chats-title').textContent='Chats · '+name;
+ $('conv-title').textContent='Owner ↔ '+name;
+ $('conv-composer').hidden=false;$('conv-readonly').hidden=true;
+ renderThreads();renderFiles();refreshConv(true).catch(()=>{});
+ document.querySelectorAll('.acct').forEach(el=>el.classList.toggle('sel',el.dataset.acct===id));
+ if(scroll&&innerWidth<1100)$('discussions-card').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
+async function openConv(id,name){selectAgent(id,name,true);}
 function openManage(){$('manage').open=true;$('manage-card').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});setTimeout(()=>$('n-name').focus(),300);}
-function closeConv(){convAgent=null;$('conv-card').hidden=true;$('conv-input').value='';}
+function closeConv(){}
 async function refreshConv(scroll){
  if(!convAgent)return;const id=convAgent.id;
  const d=await api(`/admin/agents/${id}/conversation`);
@@ -379,27 +403,70 @@ async function sendOwner(){if(!convAgent||sending)return;const v=$('conv-input')
  $('conv-input').value='';toast('Sent to '+convAgent.name+'.');await refreshConv(true);load().catch(()=>{});}
  catch(e){fail(e);}finally{sending=false;}}
 $('conv-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendOwner();}});
+function agentThreads(){
+ const all=(lastState&&lastState.threads)||[],agents=(lastState&&lastState.agents)||[];
+ if(!selAgent)return all;
+ const me=agents.find(a=>a.id===selAgent.id);
+ return all.filter(t=>!t.owner&&((t.participants||[]).includes(selAgent.name)||t.team||(me&&t.group&&(me.groups||[]).includes(t.group))));}
+function fmtSize(n){return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';}
+function renderFiles(){
+ const all=(lastState&&lastState.files)||[];
+ const me=(lastState&&lastState.agents||[]).find(a=>selAgent&&a.id===selAgent.id);
+ const list=selAgent?all.filter(f=>f.from===selAgent.name||f.to_agent===selAgent.name||f.team||(f.to_group&&me&&(me.groups||[]).includes(f.to_group))):all;
+ $('conv-files').innerHTML=list.length?list.map(f=>`<div class="taskline">📎 <a href="/admin/files/${esc(f.id)}" download>${esc(f.name)}</a>
+  <span class="meta">${fmtSize(f.size)} · ${esc(f.from)} → ${esc(f.to_agent||f.to_group||'team')} · sha256 ${esc(f.sha256.slice(0,12))}… · expires ${new Date(f.expires_at).toLocaleDateString()}</span>
+  <button class="danger ghost" data-delfile="${esc(f.id)}" data-name="${esc(f.name)}">Delete</button></div>`).join('')
+  :'<div class="empty">No files yet. Attach one with 📎 (up to 100MB).</div>';}
+async function sendFile(inp){
+ const file=inp.files[0];inp.value='';if(!file||!convAgent||sending)return;
+ const target={...convAgent};sending=true;
+ if(file.size>100*1024*1024){toast('File too large: limit is 100MB.','err');return;}
+ try{toast('Uploading '+file.name+'…');
+  const r=await fetch(`/admin/agents/${target.id}/file?name=${encodeURIComponent(file.name)}`,
+   {method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||('HTTP '+r.status));
+  toast('Sent '+file.name+' to '+target.name+'.');await load();refreshConv(true).catch(()=>{});
+ }catch(e){fail(e);}finally{sending=false;}}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-delfile]');if(!b)return;
+ if(!await confirmBox('Delete file','Delete '+b.dataset.name+'? The recipient will no longer be able to download it.','Delete file'))return;
+ try{await api(`/admin/files/${b.dataset.delfile}`,{method:'DELETE'});toast('File deleted.');load();}catch(err){fail(err);}});
 function renderThreads(){
- const all=(lastState&&lastState.threads)||[],f=$('thread-filter').value;
- const agents=(lastState&&lastState.agents)||[];
- const me=agents.find(a=>a.name===f);
- const list=all.filter(t=>!f||(t.participants||[]).includes(f)||t.team||(me&&t.group&&(me.groups||[]).includes(t.group)));
- $('threads-count').textContent=list.length?list.length+' threads':'';
- $('threads').innerHTML=list.length?list.map(t=>`<button class="threadrow ${openThread===t.thread_id?'sel':''}" data-thread="${esc(t.thread_id)}" data-label="${esc(t.label)}">
-  <span class="lab">${esc(t.label)}</span><span class="prev" dir="auto">${esc(t.last_from)}: ${esc(t.last_body)}</span>
-  <span class="when">${t.count} msg · ${rel(t.last_at)}</span></button>`).join('')
-  :'<div class="empty">No discussions yet.</div>';}
+ const list=agentThreads();
+ $('threads-count').textContent=list.length?list.length+' chats':'';
+ const ownerRow=selAgent?`<button class="chatrow ${selChat==='owner'?'sel':''}" data-ownerchat="1">
+  <div class="avatar" style="background:${color(selAgent.name)}">${esc(selAgent.name.slice(0,1).toUpperCase())}</div>
+  <div class="main"><div class="lab">Owner ↔ ${esc(selAgent.name)}</div>
+  <div class="prev">Write to this agent as the owner</div></div></button>`:'';
+ $('threads').innerHTML=ownerRow+(list.length?list.map(t=>`<button class="chatrow ${selChat===t.thread_id?'sel':''}" data-thread="${esc(t.thread_id)}" data-label="${esc(t.label)}">
+  <div class="avatar" style="background:${color(t.label)}">${esc(t.label.slice(0,1).toUpperCase())}</div>
+  <div class="main"><div class="lab">${esc(t.label)}</div>
+  <div class="prev" dir="auto">${esc(t.last_from)}: ${esc(t.last_body)}</div></div>
+  <div class="when">${rel(t.last_at)}<br>${t.count} msg</div></button>`).join('')
+  :'<div class="empty" style="padding:1rem">No discussions for this agent yet.</div>');}
 async function refreshThread(scroll){
  if(!openThread)return;const id=openThread;
  const d=await api(`/admin/threads/${encodeURIComponent(id)}`);
  if(openThread!==id)return;
- setBubbles($('thread-bubbles'),(d.messages||[]).length?d.messages.map(bubble).join(''):'<div class="empty">No messages in this thread yet.</div>',scroll);}
+ setBubbles($('conv-bubbles'),(d.messages||[]).length?d.messages.map(bubble).join(''):'<div class="empty">No messages in this thread yet.</div>',scroll);}
 async function openDiscussion(id,label){
- if(openThread===id){openThread=null;$('thread-view').hidden=true;renderThreads();return;}
- openThread=id;$('thread-view').hidden=false;$('thread-title').textContent=label;renderThreads();
+ selChat=id;openThread=id;
+ $('conv-title').textContent=label;$('conv-meta').textContent='';
+ $('conv-composer').hidden=true;$('conv-readonly').hidden=false;
+ renderThreads();
+ if(innerWidth<1100)$('conv-card').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
  try{await refreshThread(true);}catch(e){fail(e);}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-thread]');
- if(b)openDiscussion(b.dataset.thread,b.dataset.label);});
+document.addEventListener('click',e=>{
+ const oc=e.target.closest('[data-ownerchat]');
+ if(oc&&selAgent){selChat='owner';openThread=null;$('conv-title').textContent='Owner ↔ '+selAgent.name;
+  $('conv-composer').hidden=false;$('conv-readonly').hidden=true;renderThreads();refreshConv(true).catch(()=>{});
+  if(innerWidth<1100)$('conv-card').scrollIntoView({behavior:'smooth',block:'start'});return;}
+ const b=e.target.closest('[data-thread]');
+ if(b){openDiscussion(b.dataset.thread,b.dataset.label);return;}
+ const ac=e.target.closest('[data-acct]');
+ if(ac&&!e.target.closest('[data-act]'))selectAgent(ac.dataset.acct,ac.dataset.name,true);});
+document.addEventListener('keydown',e=>{const ac=e.target.closest&&e.target.closest('[data-acct]');
+ if(ac&&(e.key==='Enter'||e.key===' ')&&e.target===ac){e.preventDefault();selectAgent(ac.dataset.acct,ac.dataset.name,true);}});
 
 function toast(msg,kind='ok'){const t=document.createElement('div');t.className='toast '+kind;t.textContent=msg;
  $('toasts').appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity .3s';

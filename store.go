@@ -81,15 +81,16 @@ type Memory struct {
 }
 
 type data struct {
-	AdminPasswordHash string     `json:"admin_password_hash,omitempty"`
-	SetupCodeHash     string     `json:"setup_code_hash,omitempty"`
-	Agents            []*Agent   `json:"agents"`
-	Groups            []string   `json:"groups"`
-	Tasks             []*Task    `json:"tasks"`
-	Messages          []*Message `json:"messages"`
-	Memories          []*Memory  `json:"memories"`
-	Removed           []string   `json:"removed_names,omitempty"`
-	Seq               int        `json:"seq"`
+	AdminPasswordHash string      `json:"admin_password_hash,omitempty"`
+	SetupCodeHash     string      `json:"setup_code_hash,omitempty"`
+	Agents            []*Agent    `json:"agents"`
+	Groups            []string    `json:"groups"`
+	Tasks             []*Task     `json:"tasks"`
+	Messages          []*Message  `json:"messages"`
+	Memories          []*Memory   `json:"memories"`
+	Files             []*FileMeta `json:"files,omitempty"`
+	Removed           []string    `json:"removed_names,omitempty"`
+	Seq               int         `json:"seq"`
 }
 
 type Store struct {
@@ -198,8 +199,8 @@ func (s *Store) AddAgent(name, role string, caps []string, general bool, env str
 	if name == "" {
 		return nil, "", errors.New("name required")
 	}
-	if strings.EqualFold(name, OwnerName) {
-		return nil, "", errors.New("agent name is reserved for the owner")
+	if strings.EqualFold(name, OwnerName) || strings.Contains(name, " (removed ") {
+		return nil, "", errors.New("agent name is reserved")
 	}
 	if role != "maestro" && role != "member" {
 		return nil, "", errors.New("role must be maestro or member")
@@ -207,19 +208,23 @@ func (s *Store) AddAgent(name, role string, caps []string, general bool, env str
 	if s.agentByNameLocked(name) != nil {
 		return nil, "", errors.New("agent name already exists")
 	}
-	for _, n := range s.d.Removed {
-		if n == name {
-			return nil, "", errors.New("agent name was used before and cannot be reused")
-		}
-	}
-	if env != "Muse" && env != "instinct" && env != "hyv" && env != "generic" {
-		return nil, "", errors.New("env must be Muse, instinct, hyv, or generic")
+	if env != "Muse" && env != "instinct" && env != "generic" {
+		return nil, "", errors.New("env must be Muse, instinct, or generic")
 	}
 	if role == "maestro" {
 		for _, a := range s.d.Agents {
 			if a.Role == "maestro" {
 				return nil, "", errors.New("team already has a maestro")
 			}
+		}
+	}
+	// A removed agent's name may be reused: the new agent is a fresh
+	// identity. Archive any history still keyed by that name (from a
+	// removal before this rule) so it cannot leak to the new agent.
+	for _, n := range s.d.Removed {
+		if n == name {
+			s.archiveNameLocked(name, s.nextID("removed"))
+			break
 		}
 	}
 	code := randClaimCode()
@@ -278,6 +283,9 @@ func (s *Store) RotateToken(id string) (string, error) {
 	}
 	bak := *a
 	code := randClaimCode()
+	if a.Env != "Muse" && a.Env != "instinct" && a.Env != "generic" {
+		a.Env = "generic" // retired environment: rotate onto generic
+	}
 	a.TokenHash = ""
 	a.WakeSecret = ""
 	a.ClaimHash = hashToken(code)
@@ -289,6 +297,39 @@ func (s *Store) RotateToken(id string) (string, error) {
 		return "", err
 	}
 	return code, nil
+}
+
+// archiveNameLocked re-keys every historical reference to name under a
+// unique archived label, so a later agent reusing the name inherits no
+// private memory, tasks, or conversations from the previous identity.
+// Owner-visible history stays, labelled as the removed agent.
+func (s *Store) archiveNameLocked(name, id string) {
+	archived := name + " (removed " + id + ")"
+	swap := func(v string) string {
+		if v == name {
+			return archived
+		}
+		return v
+	}
+	for _, m := range s.d.Messages {
+		m.From = swap(m.From)
+		m.ToAgent = swap(m.ToAgent)
+	}
+	for _, t := range s.d.Tasks {
+		t.Assignee = swap(t.Assignee)
+		t.ClaimedBy = swap(t.ClaimedBy)
+		t.CreatedBy = swap(t.CreatedBy)
+		for i := range t.Replies {
+			t.Replies[i].From = swap(t.Replies[i].From)
+		}
+	}
+	for _, m := range s.d.Memories {
+		m.Author = swap(m.Author)
+	}
+	for _, f := range s.d.Files {
+		f.From = swap(f.From)
+		f.ToAgent = swap(f.ToAgent)
+	}
 }
 
 func (s *Store) RemoveAgent(id string) error {
@@ -314,6 +355,7 @@ func (s *Store) RemoveAgent(id string) error {
 			t.Assignee = ""
 		}
 	}
+	s.archiveNameLocked(a.Name, a.ID)
 	return s.saveLocked()
 }
 

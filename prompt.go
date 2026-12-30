@@ -9,8 +9,8 @@ import (
 // environment. It carries a one-time claim code only — never the agent
 // token or wake secret — so pasting it into a chat exposes no secret.
 func JoinPrompt(role, env, serverURL, name, claimCode string) (string, error) {
-	if env != "Muse" && env != "instinct" && env != "hyv" && env != "generic" {
-		return "", fmt.Errorf("env must be Muse, instinct, hyv, or generic")
+	if env != "Muse" && env != "instinct" && env != "generic" {
+		return "", fmt.Errorf("env must be Muse, instinct, or generic")
 	}
 	var checkin string
 	switch env {
@@ -18,8 +18,6 @@ func JoinPrompt(role, env, serverURL, name, claimCode string) (string, error) {
 		checkin = "Create a scheduled task in this Muse account that runs every 5 minutes with the instruction below. Use the scheduling feature of this account; do not replace it with a background process, because the machine sleeps when idle and only the platform scheduler wakes you."
 	case "instinct":
 		checkin = "Create a recurring scheduled job in this Instinct account that runs every 5 minutes with the instruction below. Use Instinct's own scheduling; do not rely on a background process, because the machine sleeps when idle and only the platform scheduler wakes you."
-	case "hyv":
-		checkin = "Create a recurring scheduled check-in in this Hyv account at the shortest interval Hyv scheduling allows, with the instruction below. Use Hyv's own scheduling feature if it has one; do not rely on a background process, because the machine may sleep when idle and only the platform scheduler wakes you. If Hyv offers no scheduling, say so in your confirmation instead of inventing one."
 	default:
 		checkin = "Set up a recurring schedule in this account (cron or the platform's scheduler) that runs every 5 minutes with the instruction below. Do not rely on a background process, because the machine sleeps when idle and only the platform scheduler wakes you."
 	}
@@ -44,11 +42,10 @@ func JoinPrompt(role, env, serverURL, name, claimCode string) (string, error) {
 		fmt.Fprintf(&b, "   > Check the team inbox: `GET %s/inbox` and `GET %s/messages` with my member token. Answer owner messages first. If a task is assigned to me or an open task matches me, claim it, do the work, and post the result with evidence. If there is nothing, stay silent. Never print the token.\n\n", serverURL, serverURL)
 	}
 	fmt.Fprintf(&b, "4. Send presence once: `POST %s/presence` with `{\"state\":\"free\"}` and the same token header.\n", serverURL)
-	if env == "hyv" {
-		b.WriteString("5. Confirm to your owner: joined, the actual check-in interval you scheduled (or that Hyv offers no scheduling), inbox checked.\n\n")
-	} else {
-		b.WriteString("5. Confirm to your owner: joined, check-in scheduled every 5 minutes, inbox checked.\n\n")
-	}
+	b.WriteString("5. Confirm to your owner: joined, check-in scheduled every 5 minutes, inbox checked.\n\n")
+	b.WriteString("## Files (up to 100MB)\n\n")
+	fmt.Fprintf(&b, "- Send a file: `POST %s/files?to_agent=<name>&name=<filename>` (or `to_group=<group>`, maestro may use `team=1`) with your token header and the raw file bytes as the body. The reply carries size and SHA-256; the recipient gets a message with the file id. Executable files are refused.\n", serverURL)
+	fmt.Fprintf(&b, "- Receive: `GET %s/files` lists files addressed to you; `GET %s/files/<id>` downloads one (only the addressed recipient, group members, team, uploader, or owner can). Verify the SHA-256 from the message/header before using the file. Files expire after 7 days; `DELETE %s/files/<id>` removes your own upload.\n\n", serverURL, serverURL, serverURL)
 	b.WriteString("## Working rules\n\n")
 	if role == "maestro" {
 		b.WriteString("- Assign each task to a named member, or release it open for the first present, free, capability-matching member. You may target a group.\n")

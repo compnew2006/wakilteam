@@ -32,7 +32,7 @@ func (s *Server) handleAdminState(w http.ResponseWriter, r *http.Request) {
 		"agents": agents, "groups": s.store.Groups(),
 		"tasks": s.store.Tasks(), "messages": s.store.RecentMessages(50),
 		"threads":  s.store.Threads(""),
-		"memories": s.store.AllMemories(),
+		"memories": s.store.AllMemories(), "files": s.store.AllFiles(),
 	})
 }
 

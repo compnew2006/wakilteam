@@ -122,8 +122,15 @@ func (s *Store) ReplyMessage(threadID string, from *Agent, body string) (*Messag
 }
 
 func visibleTo(m *Message, a *Agent) bool {
-	return m.From == a.Name || m.ToAgent == a.Name || m.Team ||
-		(m.ToGroup != "" && inGroup(a, m.ToGroup))
+	if m.From == a.Name || m.ToAgent == a.Name {
+		return true
+	}
+	// Team/group history from before this identity existed is not
+	// inherited (matters when a removed agent's name is reused).
+	if !a.CreatedAt.IsZero() && m.At.Before(a.CreatedAt) {
+		return false
+	}
+	return m.Team || (m.ToGroup != "" && inGroup(a, m.ToGroup))
 }
 
 func (s *Store) MessagesFor(a *Agent) []*Message {
