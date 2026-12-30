@@ -222,7 +222,7 @@ table{table-layout:fixed}th:nth-child(2),td:nth-child(2){width:7.5rem}th:nth-chi
 <label>Name<input id="n-name" placeholder="reviewer-1"></label>
 <label>Role<select id="n-role"><option>member</option><option>maestro</option></select></label>
 <label>Capabilities<input id="n-caps" placeholder="review, tests"></label>
-<label>Environment<select id="n-env"><option>Muse</option><option>instinct</option><option>generic</option></select></label>
+<label>Environment<select id="n-env"><option>Muse</option><option>instinct</option><option>hyv</option><option>generic</option></select></label>
 <label class="wide">Groups<input id="n-groups" placeholder="reviewers"></label>
 <label class="check"><input id="n-general" type="checkbox"> General member</label>
 <button class="primary" onclick="addAgent()">Add + join prompt</button>
@@ -439,9 +439,10 @@ async function cancelClaimCard(id,name){if(!await confirmBox('Cancel claim code'
  toast('Claim code cancelled.');load();}catch(e){fail(e);}}
 async function copyPrompt(){try{await navigator.clipboard.writeText($('prompt').value);toast('Join prompt copied.');}
  catch(e){$('prompt').select();toast('Copy blocked by the browser — the prompt is selected, copy it manually.','err');}}
+function clearAddForm(){$('n-name').value='';$('n-role').selectedIndex=0;$('n-caps').value='';$('n-env').selectedIndex=0;$('n-groups').value='';$('n-general').checked=false;}
 async function addAgent(){try{const d=await api('/admin/agents',{method:'POST',body:JSON.stringify({
  name:$('n-name').value,role:$('n-role').value,caps:csv('n-caps'),general:$('n-general').checked,
- env:$('n-env').value,groups:csv('n-groups')})});showPrompt(d.join_prompt,d.claim_expires_at,d.agent&&d.agent.id);toast('Agent added — paste the join prompt to it now.');load();}catch(e){fail(e);}}
+ env:$('n-env').value,groups:csv('n-groups')})});showPrompt(d.join_prompt,d.claim_expires_at,d.agent&&d.agent.id);clearAddForm();toast('Agent added — paste the join prompt to it now.');load();}catch(e){fail(e);}}
 async function moveAgent(id,current,name){const g=await openModal({title:'Move groups',text:'Groups for '+name+', comma separated. Leave empty for no groups.',ok:'Save groups',input:current||'',placeholder:'reviewers, video'});if(g===null)return;
  try{await api(`/admin/agents/${id}/groups`,{method:'POST',body:JSON.stringify({groups:g.split(',').map(s=>s.trim()).filter(Boolean)})});toast('Groups updated.');load();}catch(e){fail(e);}}
 async function leaveGroup(id,g,name){if(!await confirmBox('Leave group','Remove '+name+' from group '+g+'? It stays on the team.','Leave group'))return;

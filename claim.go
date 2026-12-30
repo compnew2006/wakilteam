@@ -100,8 +100,8 @@ func (s *Store) RotateTokenEnv(id, env string) (string, error) {
 	if env == "" {
 		return s.RotateToken(id)
 	}
-	if env != "Muse" && env != "instinct" && env != "generic" {
-		return "", errors.New("env must be Muse, instinct, or generic")
+	if env != "Muse" && env != "instinct" && env != "hyv" && env != "generic" {
+		return "", errors.New("env must be Muse, instinct, hyv, or generic")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

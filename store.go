@@ -212,8 +212,8 @@ func (s *Store) AddAgent(name, role string, caps []string, general bool, env str
 			return nil, "", errors.New("agent name was used before and cannot be reused")
 		}
 	}
-	if env != "Muse" && env != "instinct" && env != "generic" {
-		return nil, "", errors.New("env must be Muse, instinct, or generic")
+	if env != "Muse" && env != "instinct" && env != "hyv" && env != "generic" {
+		return nil, "", errors.New("env must be Muse, instinct, hyv, or generic")
 	}
 	if role == "maestro" {
 		for _, a := range s.d.Agents {
