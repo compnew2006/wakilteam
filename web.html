@@ -3,74 +3,202 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WakilTeam control</title>
 <style>
-body{font-family:system-ui,sans-serif;margin:1rem;max-width:60rem}
-table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:.35rem;text-align:left}
-input,select,button{margin:.15rem;padding:.35rem}textarea{width:100%;height:14rem}
-.absent{color:#999}.busy{color:#b60}.free{color:#080}
+:root{--bg:#0b1020;--panel:#141b31;--panel2:#1a2340;--line:#27335a;--text:#e8ecf8;--muted:#93a0c2;
+--accent:#2dd4bf;--accent2:#818cf8;--free:#34d399;--busy:#fbbf24;--absent:#64748b;--danger:#fb7185;--radius:14px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);
+background:radial-gradient(900px 500px at 85% -10%,#1e2a52 0,transparent 60%),radial-gradient(700px 420px at -10% 0,#0f2e2a 0,transparent 55%),var(--bg);min-height:100vh}
+.wrap{max-width:72rem;margin:0 auto;padding:1.2rem 1rem 3rem}
+header{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin:.4rem 0 1.2rem}
+.logo{width:2.6rem;height:2.6rem;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:1.15rem;color:#06231f;
+background:linear-gradient(135deg,var(--accent),var(--accent2))}
+h1{font-size:1.45rem;margin:0}h1 small{display:block;font-size:.8rem;color:var(--muted);font-weight:500}
+.spacer{flex:1}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);
+padding:1.1rem;margin-bottom:1rem;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.card h2{margin:.1rem 0 .9rem;font-size:1.02rem;letter-spacing:.02em}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:.8rem;margin-bottom:1rem}
+.stat{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:.9rem 1rem}
+.stat b{font-size:1.6rem;display:block}.stat span{color:var(--muted);font-size:.8rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(16.5rem,1fr));gap:.8rem}
+.agent{background:#101830;border:1px solid var(--line);border-radius:12px;padding:.95rem}
+.agent .top{display:flex;align-items:center;gap:.55rem}
+.avatar{width:2.3rem;height:2.3rem;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#0b1020;flex:none}
+.agent .name{font-weight:700;word-break:break-all}
+.badge{font-size:.68rem;font-weight:700;padding:.16rem .5rem;border-radius:99px;letter-spacing:.04em;text-transform:uppercase}
+.b-maestro{background:#312e81;color:#c7d2fe}.b-member{background:#134e4a;color:#99f6e4}
+.dot{width:.62rem;height:.62rem;border-radius:50%;display:inline-block;margin-right:.35rem}
+.d-free{background:var(--free);box-shadow:0 0 8px var(--free)}.d-busy{background:var(--busy);box-shadow:0 0 8px var(--busy)}.d-absent{background:var(--absent)}
+.meta{color:var(--muted);font-size:.83rem;margin:.45rem 0;line-height:1.55}
+.chip{display:inline-block;background:#1e2a52;border:1px solid var(--line);color:#c7d2fe;border-radius:99px;
+padding:.12rem .55rem;font-size:.74rem;margin:.12rem .2rem .12rem 0}
+.chip button{background:none;border:0;color:var(--muted);cursor:pointer;padding:0 0 0 .3rem;font-size:.8rem}
+.row{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.7rem}
+button{font:inherit;font-size:.85rem;border-radius:9px;border:1px solid var(--line);background:#1e2a52;color:var(--text);
+padding:.45rem .8rem;cursor:pointer}button:hover{border-color:var(--accent)}
+button.primary{background:linear-gradient(135deg,var(--accent),#22b8a6);color:#04231e;font-weight:700;border:0}
+button.danger{color:var(--danger)}button.ghost{background:transparent}
+input,select,textarea{font:inherit;color:var(--text);background:#0d1428;border:1px solid var(--line);border-radius:9px;padding:.55rem .7rem}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.6rem;align-items:end}
+label{font-size:.78rem;color:var(--muted);display:grid;gap:.3rem}
+textarea{width:100%;height:15rem;margin-top:.8rem;font-family:ui-monospace,monospace;font-size:.8rem}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th{color:var(--muted);text-align:left;font-weight:600;font-size:.76rem;text-transform:uppercase;letter-spacing:.05em}
+td,th{padding:.5rem .45rem;border-bottom:1px solid var(--line);vertical-align:top}
+.state{font-weight:700}.s-open{color:var(--accent2)}.s-claimed{color:var(--busy)}.s-done{color:var(--free)}
+.s-blocked,.s-failed{color:var(--danger)}.s-cancelled{color:var(--absent)}
+.feed div{padding:.5rem 0;border-bottom:1px solid var(--line);font-size:.9rem;word-break:break-word}
+.feed .who{color:var(--accent);font-weight:600}.feed .scope{color:var(--accent2);font-size:.78rem}
+.empty{color:var(--muted);padding:.6rem 0}
+.auth{max-width:24rem;margin:9vh auto 0}
+.auth .card{padding:1.6rem}.auth h2{font-size:1.25rem;margin-bottom:.3rem}
+.auth p{color:var(--muted);font-size:.9rem;line-height:1.55}
+.auth form{display:grid;gap:.8rem;margin-top:1rem}.auth button{padding:.65rem}
+.meter{height:.45rem;background:#0d1428;border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--danger);transition:width .2s,background .2s}
+.err{color:var(--danger);font-size:.87rem;min-height:1.1em}
+@media(max-width:640px){.wrap{padding:.8rem .65rem 2.5rem}h1{font-size:1.2rem}
+table,thead,tbody,tr,td{display:block}thead{display:none}tr{border-bottom:1px solid var(--line);padding:.4rem 0}
+td{border:0;padding:.22rem .45rem}.grid{grid-template-columns:1fr}}
 </style></head><body>
-<h1>WakilTeam control</h1>
-<div id="login"><label>Admin token <input id="tok" type="password"></label>
-<button onclick="login()">Open</button></div>
-<div id="app" hidden>
-<h2>Agents</h2><div id="agents"></div>
-<h2>Add agent</h2>
-<input id="n-name" placeholder="name">
-<select id="n-role"><option>member</option><option>maestro</option></select>
-<input id="n-caps" placeholder="capabilities, comma separated">
-<label><input id="n-general" type="checkbox"> general</label>
-<select id="n-env"><option>Muse</option><option>instinct</option><option>generic</option></select>
-<input id="n-groups" placeholder="groups, comma separated">
-<button onclick="addAgent()">Add + show join prompt</button>
+<div class="wrap">
+<header><div class="logo">W</div><h1>WakilTeam<small>maestro &amp; members, one small team bus</small></h1>
+<div class="spacer"></div><span id="who" class="meta"></span>
+<button id="refresh" class="ghost" hidden onclick="load()">Refresh</button>
+<button id="logout" class="ghost" hidden onclick="logout()">Sign out</button></header>
+
+<section id="auth" class="auth" hidden><div class="card">
+<h2 id="auth-title">Welcome</h2><p id="auth-text"></p>
+<form id="auth-form">
+<label>Admin password<input id="pw" type="password" autocomplete="current-password" required></label>
+<div id="confirm-wrap" hidden><label>Confirm password<input id="pw2" type="password" autocomplete="new-password"></label>
+<div class="meter" style="margin-top:.5rem"><i id="meter"></i></div>
+<p style="margin:.4rem 0 0;font-size:.8rem">At least 10 characters with letters and digits, or 16+ characters. Only a hash is stored.</p></div>
+<div id="code-wrap" hidden><label>One-time setup code (from the server)<input id="setup-code" autocomplete="off"></label></div>
+<div class="err" id="auth-err"></div>
+<button class="primary" id="auth-btn" type="submit">Continue</button>
+</form></div></section>
+
+<main id="app" hidden>
+<div class="stats" id="stats"></div>
+
+<section class="card"><h2>Agents</h2><div class="grid" id="agents"></div></section>
+
+<section class="card"><h2>Add agent</h2>
+<div class="form">
+<label>Name<input id="n-name" placeholder="reviewer-1"></label>
+<label>Role<select id="n-role"><option>member</option><option>maestro</option></select></label>
+<label>Capabilities<input id="n-caps" placeholder="review, tests"></label>
+<label>Environment<select id="n-env"><option>Muse</option><option>instinct</option><option>generic</option></select></label>
+<label>Groups<input id="n-groups" placeholder="reviewers"></label>
+<label style="display:flex;align-items:center;gap:.45rem"><input id="n-general" type="checkbox" style="width:auto"> General member</label>
+<button class="primary" onclick="addAgent()">Add + join prompt</button>
+</div>
 <textarea id="prompt" hidden readonly></textarea>
-<button id="copy" hidden onclick="navigator.clipboard.writeText(document.getElementById('prompt').value)">Copy prompt</button>
-<h2>Groups</h2><div id="groups"></div>
-<input id="g-name" placeholder="new group"><button onclick="addGroup()">Add group</button>
-<h2>Tasks</h2><div id="tasks"></div>
-<h2>Recent messages</h2><div id="messages"></div>
-<h2>Memories</h2><div id="memories"></div>
+<div class="row"><button id="copy" hidden onclick="copyPrompt()">Copy prompt</button></div>
+</section>
+
+<section class="card"><h2>Groups</h2><div id="groups"></div>
+<div class="row"><input id="g-name" placeholder="new group"><button onclick="addGroup()">Add group</button></div></section>
+
+<section class="card"><h2>Tasks</h2><div id="tasks"></div></section>
+<section class="card"><h2>Recent messages</h2><div class="feed" id="messages"></div></section>
+<section class="card"><h2>Memories</h2><div class="feed" id="memories"></div></section>
+</main>
 </div>
 <script>
-let tok=sessionStorage.getItem('wt_admin')||'';
-const H=()=>({Authorization:'Bearer '+tok,'Content-Type':'application/json'});
+const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function login(){tok=document.getElementById('tok').value;sessionStorage.setItem('wt_admin',tok);load();}
+const H={'Content-Type':'application/json'};
+let setupRequired=false,setupCodeRequired=false;
+async function api(path,opts={}){const r=await fetch(path,{headers:H,...opts});let d={};try{d=await r.json()}catch(e){}
+ if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d;}
+function rel(t){if(!t||t.startsWith('0001'))return'never';const s=(Date.now()-new Date(t))/1e3;
+ if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';
+ return Math.floor(s/86400)+'d ago';}
+const colors=['#2dd4bf','#818cf8','#f472b6','#fbbf24','#34d399','#60a5fa','#f87171','#a78bfa'];
+const color=n=>colors[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%colors.length];
+
+async function boot(){
+ try{const st=await api('/admin/status');setupRequired=st.setup_required;setupCodeRequired=st.setup_code_required;}catch(e){}
+ if(setupRequired)return showAuth(true);
+ try{await load();}catch(e){showAuth(false);}
+}
+function showAuth(setup){
+ $('app').hidden=true;$('auth').hidden=false;$('logout').hidden=true;$('refresh').hidden=true;
+ $('auth-title').textContent=setup?'Choose your admin password':'Welcome back';
+ $('auth-text').textContent=setup?'First visit: you choose the password that controls this team. Nobody else can set it for you, and it is stored only as a hash.'
+  :'Sign in with the admin password you chose on first visit.';
+ $('confirm-wrap').hidden=!setup;$('code-wrap').hidden=!(setup&&setupCodeRequired);$('pw').autocomplete=setup?'new-password':'current-password';
+ $('auth-btn').textContent=setup?'Set password & open':'Sign in';$('auth-err').textContent='';
+}
+$('pw').addEventListener('input',()=>{const v=$('pw').value;let n=0;
+ if(v.length>=10)n++;if(/[a-zA-Z]/.test(v)&&/\d/.test(v))n++;if(v.length>=16)n++;if(/[^a-zA-Z0-9]/.test(v))n++;
+ const m=$('meter');m.style.width=(n*25)+'%';m.style.background=['#fb7185','#fb7185','#fbbf24','#34d399','#2dd4bf'][n];});
+$('auth-form').addEventListener('submit',async e=>{e.preventDefault();$('auth-err').textContent='';
+ try{
+  if(setupRequired){if($('pw').value!==$('pw2').value)throw new Error('passwords do not match');
+   await api('/admin/setup',{method:'POST',body:JSON.stringify({password:$('pw').value,confirm:$('pw2').value,code:$('setup-code').value.trim()})});setupRequired=false;}
+  else await api('/admin/login',{method:'POST',body:JSON.stringify({password:$('pw').value})});
+  $('pw').value='';$('pw2').value='';await load();
+ }catch(err){$('auth-err').textContent=err.message;}
+});
+async function logout(){await api('/admin/logout',{method:'POST',body:'{}'});showAuth(false);}
+
 async function load(){
- const r=await fetch('/admin/state',{headers:H()});
- if(!r.ok){alert('bad admin token');return;}
- const d=await r.json();
- document.getElementById('login').hidden=true;document.getElementById('app').hidden=false;
- document.getElementById('agents').innerHTML='<table><tr><th>Name</th><th>Role</th><th>Caps</th><th>State</th><th>Last seen</th><th>Task</th><th>Groups</th><th>Actions</th></tr>'+
-  d.agents.map(a=>`<tr><td>${esc(a.name)}</td><td>${esc(a.role)}</td><td>${a.general?'general':esc((a.caps||[]).join(', '))}</td>
-  <td class="${esc(a.state)}">${esc(a.state)}</td><td>${esc(a.last_seen)}</td><td>${esc(a.current_task)}</td><td>${esc((a.groups||[]).join(', '))}</td>
-  <td><button onclick="moveAgent('${a.id}')">Move groups</button>
-  <button onclick="rotateAgent('${a.id}')">Rotate token</button>
-  <button onclick="removeAgent('${a.id}','${esc(a.name)}')">Remove</button></td></tr>`).join('')+'</table>';
- document.getElementById('groups').textContent=(d.groups||[]).join(', ')||'none';
- document.getElementById('tasks').innerHTML='<table><tr><th>Title</th><th>State</th><th>Assignee</th><th>Claimed by</th><th></th></tr>'+
-  (d.tasks||[]).map(t=>`<tr><td>${esc(t.title)}</td><td>${esc(t.state)}</td><td>${esc(t.assignee)}</td><td>${esc(t.claimed_by)}</td>
-  <td><button onclick="cancelTask('${t.id}')">Cancel</button></td></tr>`).join('')+'</table>';
- document.getElementById('messages').innerHTML=(d.messages||[]).map(m=>`<div><b>${esc(m.from)}</b> → ${esc(m.to_agent||m.to_group||'team')}: ${esc(m.body)}</div>`).join('');
- document.getElementById('memories').innerHTML=(d.memories||[]).map(m=>`<div>[${esc(m.scope)}${m.group?':'+esc(m.group):''}] ${esc(m.author)}: ${esc(m.text)} <button onclick="delMem('${m.id}')">Delete</button></div>`).join('');
+ const d=await api('/admin/state');
+ $('auth').hidden=true;$('app').hidden=false;$('logout').hidden=false;$('refresh').hidden=false;
+ const agents=d.agents||[],tasks=d.tasks||[];
+ const free=agents.filter(a=>a.state==='free').length,busy=agents.filter(a=>a.state==='busy').length;
+ const open=tasks.filter(t=>t.state==='open'||t.state==='claimed').length;
+ $('stats').innerHTML=[[agents.length,'agents'],[free,'present & free'],[busy,'busy'],[open,'open tasks'],[(d.groups||[]).length,'groups']]
+  .map(([n,l])=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+ $('agents').innerHTML=agents.length?agents.map(a=>`<div class="agent">
+  <div class="top"><div class="avatar" style="background:${color(a.name)}">${esc(a.name.slice(0,1).toUpperCase())}</div>
+  <span class="name">${esc(a.name)}</span><span class="badge b-${esc(a.role)}">${esc(a.role)}</span></div>
+  <div class="meta"><span class="dot d-${esc(a.state)}"></span>${esc(a.state)} · last seen ${rel(a.last_seen)}<br>
+  ${a.general?'general member':esc((a.caps||[]).join(', ')||'no capabilities')} · ${esc(a.env)}
+  ${a.current_task?'<br>on: '+esc(a.current_task):''}</div>
+  <div>${(a.groups||[]).map(g=>`<span class="chip">${esc(g)}<button title="Leave group" data-act="leave" data-id="${esc(a.id)}" data-group="${esc(g)}">×</button></span>`).join('')||'<span class="meta">no groups</span>'}</div>
+  <div class="row"><button data-act="move" data-id="${esc(a.id)}">Move groups</button>
+  <button data-act="rotate" data-id="${esc(a.id)}">Rotate token</button>
+  <button class="danger" data-act="remove" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Remove</button></div></div>`).join('')
+  :'<div class="empty">No agents yet. Add your maestro first, then members.</div>';
+ $('groups').innerHTML=(d.groups||[]).length?(d.groups).map(g=>{
+   const n=agents.filter(a=>(a.groups||[]).includes(g)).length;
+   return `<span class="chip">${esc(g)} · ${n}</span>`}).join(''):'<span class="empty">No groups yet.</span>';
+ $('tasks').innerHTML=tasks.length?'<table><thead><tr><th>Title</th><th>State</th><th>Assignee</th><th>Claimed by</th><th></th></tr></thead><tbody>'+
+  tasks.map(t=>`<tr><td>${esc(t.title)}</td><td class="state s-${esc(t.state)}">${esc(t.state)}</td>
+  <td>${esc(t.assignee||t.group||'open')}</td><td>${esc(t.claimed_by||'—')}</td>
+  <td>${['open','claimed','blocked'].includes(t.state)?`<button data-act="cancel" data-id="${esc(t.id)}">Cancel</button>`:''}</td></tr>`).join('')+'</tbody></table>'
+  :'<div class="empty">No tasks yet.</div>';
+ $('messages').innerHTML=(d.messages||[]).length?(d.messages).map(m=>
+  `<div><span class="who">${esc(m.from)}</span> → ${esc(m.to_agent||m.to_group||'team')}: ${esc(m.body)}</div>`).join('')
+  :'<div class="empty">No messages yet.</div>';
+ $('memories').innerHTML=(d.memories||[]).length?(d.memories).map(m=>
+  `<div><span class="scope">[${esc(m.scope)}${m.group?':'+esc(m.group):''}]</span> <span class="who">${esc(m.author)}</span>: ${esc(m.text)}
+  <button class="danger ghost" data-act="delmem" data-id="${esc(m.id)}">Delete</button></div>`).join('')
+  :'<div class="empty">No memories yet.</div>';
 }
-const csv=id=>document.getElementById(id).value.split(',').map(s=>s.trim()).filter(Boolean);
-async function addAgent(){
- const r=await fetch('/admin/agents',{method:'POST',headers:H(),body:JSON.stringify({
-  name:document.getElementById('n-name').value,role:document.getElementById('n-role').value,
-  caps:csv('n-caps'),general:document.getElementById('n-general').checked,
-  env:document.getElementById('n-env').value,groups:csv('n-groups')})});
- const d=await r.json(); if(!r.ok){alert(d.error);return;}
- const p=document.getElementById('prompt');p.value=d.join_prompt;p.hidden=false;
- document.getElementById('copy').hidden=false;load();
-}
+const csv=id=>$(id).value.split(',').map(s=>s.trim()).filter(Boolean);
+function showPrompt(p){const t=$('prompt');t.value=p;t.hidden=false;$('copy').hidden=false;t.scrollIntoView({behavior:'smooth',block:'center'});}
+async function copyPrompt(){await navigator.clipboard.writeText($('prompt').value);$('copy').textContent='Copied';
+ setTimeout(()=>$('copy').textContent='Copy prompt',1500);}
+async function addAgent(){try{const d=await api('/admin/agents',{method:'POST',body:JSON.stringify({
+ name:$('n-name').value,role:$('n-role').value,caps:csv('n-caps'),general:$('n-general').checked,
+ env:$('n-env').value,groups:csv('n-groups')})});showPrompt(d.join_prompt);load();}catch(e){alert(e.message);}}
 async function moveAgent(id){const g=prompt('Groups, comma separated');if(g===null)return;
- await fetch(`/admin/agents/${id}/groups`,{method:'POST',headers:H(),body:JSON.stringify({groups:g.split(',').map(s=>s.trim()).filter(Boolean)})});load();}
-async function rotateAgent(id){const r=await fetch(`/admin/agents/${id}/rotate`,{method:'POST',headers:H(),body:'{}'});
- const d=await r.json();const p=document.getElementById('prompt');p.value=d.join_prompt||d.error;p.hidden=false;
- document.getElementById('copy').hidden=false;}
+ try{await api(`/admin/agents/${id}/groups`,{method:'POST',body:JSON.stringify({groups:g.split(',').map(s=>s.trim()).filter(Boolean)})});load();}catch(e){alert(e.message);}}
+async function leaveGroup(id,g){try{await api(`/admin/agents/${id}/leave-group`,{method:'POST',body:JSON.stringify({group:g})});load();}catch(e){alert(e.message);}}
+async function rotateAgent(id){try{const d=await api(`/admin/agents/${id}/rotate`,{method:'POST',body:'{}'});showPrompt(d.join_prompt);}catch(e){alert(e.message);}}
 async function removeAgent(id,name){if(!confirm('Remove '+name+' from the team? Its token stops immediately.'))return;
- await fetch(`/admin/agents/${id}/remove`,{method:'POST',headers:H(),body:'{}'});load();}
-async function addGroup(){await fetch('/admin/groups',{method:'POST',headers:H(),body:JSON.stringify({name:document.getElementById('g-name').value})});load();}
-async function cancelTask(id){await fetch(`/admin/tasks/${id}/cancel`,{method:'POST',headers:H(),body:'{}'});load();}
-async function delMem(id){await fetch(`/admin/memory/${id}`,{method:'DELETE',headers:H()});load();}
-if(tok)load();
+ try{await api(`/admin/agents/${id}/remove`,{method:'POST',body:'{}'});load();}catch(e){alert(e.message);}}
+async function addGroup(){try{await api('/admin/groups',{method:'POST',body:JSON.stringify({name:$('g-name').value})});$('g-name').value='';load();}catch(e){alert(e.message);}}
+async function cancelTask(id){try{await api(`/admin/tasks/${id}/cancel`,{method:'POST',body:'{}'});load();}catch(e){alert(e.message);}}
+async function delMem(id){try{await api(`/admin/memory/${id}`,{method:'DELETE'});load();}catch(e){alert(e.message);}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
+ const{id,name,group}=b.dataset;
+ ({move:()=>moveAgent(id),rotate:()=>rotateAgent(id),remove:()=>removeAgent(id,name),
+   leave:()=>leaveGroup(id,group),cancel:()=>cancelTask(id),delmem:()=>delMem(id)})[b.dataset.act]?.();});
+boot();setInterval(()=>{if(!$('app').hidden)load().catch(()=>{});},15000);
 </script></body></html>

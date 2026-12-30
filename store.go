@@ -76,13 +76,15 @@ type Memory struct {
 }
 
 type data struct {
-	Agents   []*Agent   `json:"agents"`
-	Groups   []string   `json:"groups"`
-	Tasks    []*Task    `json:"tasks"`
-	Messages []*Message `json:"messages"`
-	Memories []*Memory  `json:"memories"`
-	Removed  []string   `json:"removed_names,omitempty"`
-	Seq      int        `json:"seq"`
+	AdminPasswordHash string     `json:"admin_password_hash,omitempty"`
+	SetupCodeHash     string     `json:"setup_code_hash,omitempty"`
+	Agents            []*Agent   `json:"agents"`
+	Groups            []string   `json:"groups"`
+	Tasks             []*Task    `json:"tasks"`
+	Messages          []*Message `json:"messages"`
+	Memories          []*Memory  `json:"memories"`
+	Removed           []string   `json:"removed_names,omitempty"`
+	Seq               int        `json:"seq"`
 }
 
 type Store struct {

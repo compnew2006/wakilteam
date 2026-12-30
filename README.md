@@ -5,6 +5,8 @@ Go binary and one data file**. Members install nothing: they paste a
 join prompt into their assistant account (Muse, Instinct, or any other)
 and wake themselves with a scheduled check-in every 5 minutes.
 
+![WakilTeam control page](docs/screenshots/after-desktop.png)
+
 ## Why
 
 Assistant accounts run on machines that sleep when idle, and team
@@ -59,13 +61,29 @@ service if its health check fails (see `deploy/`).
 ```bash
 go build -o wakilteam .
 ./wakilteam serve --addr 127.0.0.1:8790 --data wakilteam.json \
-  --admin-token-file admin.token --url https://team.example.com
+  --url https://team.example.com
 ```
 
-Put it behind your HTTPS reverse proxy, open the control page, paste
-the admin token from `admin.token`, add your maestro and members, and
-paste each join prompt into that assistant account. Done — the maestro
-starts assigning.
+Put it behind your HTTPS reverse proxy and open the control page. On
+the **first visit you choose the admin password yourself** — there is
+no generated token to copy from the server. Only a salted hash is
+stored. Then add your maestro and members, and paste each join prompt
+into that assistant account. Done — the maestro starts assigning.
+
+Forgot the admin password? Reset it from the server only (no web
+reset, no back door). Stop the service first so it does not overwrite
+the data file, then:
+
+```bash
+./wakilteam reset-admin --data wakilteam.json
+```
+
+Start the service again and the next visit asks you to choose a new
+password. Team data is untouched. When team data already exists, the
+reset also prints a one-time setup code that the setup page asks for,
+so a stranger cannot claim an existing team during the window. The
+same code is written next to the data file if you upgrade a running
+team that has no admin password yet.
 
 No Go toolchain on the server? Build anywhere and copy the single
 binary over; it has no runtime dependencies.
@@ -88,8 +106,10 @@ binary over; it has no runtime dependencies.
 | `GET /wait?timeout=25` | agent | long-poll until something changes |
 | `GET /healthz` | anyone | watchdog health |
 
-Admin endpoints under `/admin/…` need the admin token; the control page
-at `/` uses them.
+Admin endpoints under `/admin/…` need an owner session: `POST
+/admin/setup` (first visit only), `POST /admin/login`, `POST
+/admin/logout`, `GET /admin/status`. The control page at `/` uses
+them. Failed logins are rate-limited.
 
 ## Rules baked into the join prompts
 

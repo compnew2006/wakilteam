@@ -1,7 +1,6 @@
 package main
 
 import (
-	"crypto/subtle"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -10,9 +9,9 @@ import (
 )
 
 type Server struct {
-	store      *Store
-	adminToken string
-	serverURL  string // public base URL, for join prompts
+	store     *Store
+	sessions  adminSessions
+	serverURL string // public base URL, for join prompts
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -42,9 +41,31 @@ func (s *Server) authAgent(w http.ResponseWriter, r *http.Request) *Agent {
 
 func (s *Server) authAdmin(w http.ResponseWriter, r *http.Request) bool {
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if s.adminToken == "" || subtle.ConstantTimeCompare([]byte(token), []byte(s.adminToken)) != 1 {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "admin token required"})
+	if token == "" {
+		if c, err := r.Cookie(sessionCookie); err == nil {
+			token = c.Value
+		}
+	}
+	if !s.sessions.valid(token) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "admin login required"})
 		return false
+	}
+	// CSRF: cookie-authenticated changes must be same-origin JSON.
+	if r.Method != http.MethodGet {
+		if origin := r.Header.Get("Origin"); origin != "" {
+			host := origin
+			if i := strings.Index(origin, "://"); i >= 0 {
+				host = origin[i+3:]
+			}
+			if host != r.Host {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-origin admin request refused"})
+				return false
+			}
+		}
+		if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+			writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "admin requests need JSON"})
+			return false
+		}
 	}
 	return true
 }
@@ -82,6 +103,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /wait", s.handleWait)
 	// Owner control page + admin API
 	mux.HandleFunc("GET /", s.handleControlPage)
+	mux.HandleFunc("GET /admin/status", s.handleAdminStatus)
+	mux.HandleFunc("POST /admin/setup", s.handleAdminSetup)
+	mux.HandleFunc("POST /admin/login", s.handleAdminLogin)
+	mux.HandleFunc("POST /admin/logout", s.handleAdminLogout)
 	mux.HandleFunc("GET /admin/state", s.handleAdminState)
 	mux.HandleFunc("POST /admin/agents", s.handleAdminAddAgent)
 	mux.HandleFunc("POST /admin/agents/{id}/{action}", s.handleAdminAgentAction)

@@ -245,7 +245,8 @@ func TestJoinPromptEnvs(t *testing.T) {
 
 func TestHTTPEndToEndAndAdmin(t *testing.T) {
 	s := testStore(t)
-	srv := &Server{store: s, adminToken: "admin-test", serverURL: "http://test"}
+	srv := &Server{store: s, serverURL: "http://test"}
+	adminTok := srv.sessions.create()
 	ts := httptest.NewServer(srv.routes())
 	defer ts.Close()
 
@@ -254,6 +255,7 @@ func TestHTTPEndToEndAndAdmin(t *testing.T) {
 		if token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
+		req.Header.Set("Content-Type", "application/json")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -272,8 +274,8 @@ func TestHTTPEndToEndAndAdmin(t *testing.T) {
 		t.Fatalf("unauthenticated admin code=%d", code)
 	}
 	// add maestro + member via admin; prompt shown once with token inside
-	_, bossOut := call("POST", "/admin/agents", "admin-test", `{"name":"boss","role":"maestro","env":"Muse"}`)
-	_, memOut := call("POST", "/admin/agents", "admin-test", `{"name":"w1","role":"member","general":true,"env":"instinct","groups":["general"]}`)
+	_, bossOut := call("POST", "/admin/agents", adminTok, `{"name":"boss","role":"maestro","env":"Muse"}`)
+	_, memOut := call("POST", "/admin/agents", adminTok, `{"name":"w1","role":"member","general":true,"env":"instinct","groups":["general"]}`)
 	bossTok := extractToken(t, bossOut["join_prompt"].(string))
 	memTok := extractToken(t, memOut["join_prompt"].(string))
 
@@ -298,14 +300,14 @@ func TestHTTPEndToEndAndAdmin(t *testing.T) {
 		t.Fatalf("memory search code=%d out=%v", code, out)
 	}
 	// remove member: token dies
-	_, state := call("GET", "/admin/state", "admin-test", "")
+	_, state := call("GET", "/admin/state", adminTok, "")
 	var memID string
 	for _, a := range state["agents"].([]any) {
 		if a.(map[string]any)["name"] == "w1" {
 			memID = a.(map[string]any)["id"].(string)
 		}
 	}
-	if code, _ := call("POST", "/admin/agents/"+memID+"/remove", "admin-test", `{}`); code != 200 {
+	if code, _ := call("POST", "/admin/agents/"+memID+"/remove", adminTok, `{}`); code != 200 {
 		t.Fatalf("remove code=%d", code)
 	}
 	if code, _ := call("GET", "/inbox", memTok, ""); code != 401 {
@@ -333,7 +335,7 @@ func TestLongPollWakes(t *testing.T) {
 	s := testStore(t)
 	maestro, _ := mustAgent(t, s, "boss", "maestro", nil, false, nil)
 	_, memTok := mustAgent(t, s, "w1", "member", nil, true, nil)
-	srv := &Server{store: s, adminToken: "a", serverURL: "http://test"}
+	srv := &Server{store: s, serverURL: "http://test"}
 	ts := httptest.NewServer(srv.routes())
 	defer ts.Close()
 	done := make(chan int, 1)
