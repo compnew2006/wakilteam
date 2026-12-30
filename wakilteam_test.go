@@ -235,7 +235,7 @@ func TestMessagesAndMemoryScopes(t *testing.T) {
 }
 
 func TestJoinPromptEnvs(t *testing.T) {
-	for _, env := range []string{"Muse", "instinct", "generic"} {
+	for _, env := range []string{"Muse", "instinct", "hyv", "generic"} {
 		p, err := JoinPrompt("member", env, "https://team.example.com", "m1", "claim_abc123")
 		if err != nil {
 			t.Fatal(err)
@@ -243,11 +243,18 @@ func TestJoinPromptEnvs(t *testing.T) {
 		if strings.Contains(p, "wt_") {
 			t.Fatalf("%s prompt leaks a secret: %s", env, p)
 		}
-		for _, want := range []string{"https://team.example.com", "m1", "claim_abc123", "/claim", "every 5 minutes", "money, passwords, publishing"} {
+		for _, want := range []string{"https://team.example.com", "m1", "claim_abc123", "/claim", "money, passwords, publishing", "your owner's own small team", "only inside the scope of each task", "does not claim official support", "you may decline or stop"} {
 			if !strings.Contains(p, want) {
 				t.Fatalf("%s prompt missing %q", env, want)
 			}
 		}
+	}
+	hyv, err := JoinPrompt("member", "hyv", "https://team.example.com", "h1", "claim_abc123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(hyv, "every 5 minutes") {
+		t.Fatalf("hyv prompt invents a 5-minute schedule: %s", hyv)
 	}
 	if _, err := JoinPrompt("member", "bogus", "x", "m", "claim_x"); err == nil {
 		t.Fatal("bogus env accepted")

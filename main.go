@@ -32,7 +32,7 @@ func usage() {
 	fmt.Println("wakilteam — a tiny team bus for AI assistants")
 	fmt.Println("  wakilteam serve  --addr 127.0.0.1:8790 --data wakilteam.json --url https://team.example.com")
 	fmt.Println("  wakilteam reset-admin --data wakilteam.json   (forgotten admin password; stop the service first)")
-	fmt.Println("  wakilteam prompt --data wakilteam.json --name <agent> --env Muse|instinct|generic --url https://team.example.com [--rotate]")
+	fmt.Println("  wakilteam prompt --data wakilteam.json --name <agent> --env Muse|instinct|hyv|generic --url https://team.example.com [--rotate]")
 }
 
 func serve(args []string) {
@@ -73,7 +73,7 @@ func promptCmd(args []string) {
 	fs := flag.NewFlagSet("prompt", flag.ExitOnError)
 	dataPath := fs.String("data", "wakilteam.json", "data file")
 	name := fs.String("name", "", "agent name")
-	env := fs.String("env", "generic", "Muse|instinct|generic")
+	env := fs.String("env", "generic", "Muse|instinct|hyv|generic")
 	url := fs.String("url", "", "public base URL")
 	rotate := fs.Bool("rotate", false, "rotate the agent token and print its new prompt")
 	_ = fs.Parse(args)

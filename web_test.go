@@ -35,6 +35,11 @@ func TestWebPageHasNoBrowserDialogs(t *testing.T) {
 			t.Fatalf("responsive-fit rule missing from web.html: %s", want)
 		}
 	}
+	for _, want := range []string{"<option>hyv</option>", "clearAddForm();toast('Agent added"} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("hyv environment / add-form clearing missing from web.html: %s", want)
+		}
+	}
 	if strings.Index(page, `id="overlay"`) > strings.Index(page, "<script>") {
 		t.Fatal("modal markup must precede the script in web.html")
 	}

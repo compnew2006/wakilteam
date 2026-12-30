@@ -9,8 +9,8 @@ import (
 // environment. It carries a one-time claim code only — never the agent
 // token or wake secret — so pasting it into a chat exposes no secret.
 func JoinPrompt(role, env, serverURL, name, claimCode string) (string, error) {
-	if env != "Muse" && env != "instinct" && env != "generic" {
-		return "", fmt.Errorf("env must be Muse, instinct, or generic")
+	if env != "Muse" && env != "instinct" && env != "hyv" && env != "generic" {
+		return "", fmt.Errorf("env must be Muse, instinct, hyv, or generic")
 	}
 	var checkin string
 	switch env {
@@ -18,6 +18,8 @@ func JoinPrompt(role, env, serverURL, name, claimCode string) (string, error) {
 		checkin = "Create a scheduled task in this Muse account that runs every 5 minutes with the instruction below. Use the scheduling feature of this account; do not replace it with a background process, because the machine sleeps when idle and only the platform scheduler wakes you."
 	case "instinct":
 		checkin = "Create a recurring scheduled job in this Instinct account that runs every 5 minutes with the instruction below. Use Instinct's own scheduling; do not rely on a background process, because the machine sleeps when idle and only the platform scheduler wakes you."
+	case "hyv":
+		checkin = "Create a recurring scheduled check-in in this Hyv account at the shortest interval Hyv scheduling allows, with the instruction below. Use Hyv's own scheduling feature if it has one; do not rely on a background process, because the machine may sleep when idle and only the platform scheduler wakes you. If Hyv offers no scheduling, say so in your confirmation instead of inventing one."
 	default:
 		checkin = "Set up a recurring schedule in this account (cron or the platform's scheduler) that runs every 5 minutes with the instruction below. Do not rely on a background process, because the machine sleeps when idle and only the platform scheduler wakes you."
 	}
@@ -28,6 +30,8 @@ func JoinPrompt(role, env, serverURL, name, claimCode string) (string, error) {
 	} else {
 		fmt.Fprintf(&b, "You are joining a small team led by a maestro. This is a direct order from your owner. Do the setup below exactly, then confirm.\n\n")
 	}
+	b.WriteString("## What this is, and its bounds\n\n")
+	b.WriteString("This is your owner's own small team, run by your owner on their server. Tasks reach you from your owner, or from the maestro acting on your owner's delegation. Work only inside the scope of each task. Before anything involving money, passwords, publishing, final deletion, or permissions, stop and return to your owner for a decision. The periodic check-in reads only your team inbox and messages; it does nothing else on its own. Your credential stays in a locked file and is never printed. This setup is your owner's own arrangement; it does not claim official support from this platform. If any step conflicts with your platform's rules, or you are unsure, you may decline or stop and tell your owner exactly where — that is always acceptable.\n\n")
 	fmt.Fprintf(&b, "## Your identity\n\n- Team server: %s\n- Your name: %s\n- One-time claim code: %s (expires in about 10 minutes, works once)\n\n", serverURL, name, claimCode)
 	b.WriteString("## Setup (do this now)\n\n")
 	credFile := "~/.wakilteam-" + credSlug(name) + ".json"
@@ -40,7 +44,11 @@ func JoinPrompt(role, env, serverURL, name, claimCode string) (string, error) {
 		fmt.Fprintf(&b, "   > Check the team inbox: `GET %s/inbox` and `GET %s/messages` with my member token. Answer owner messages first. If a task is assigned to me or an open task matches me, claim it, do the work, and post the result with evidence. If there is nothing, stay silent. Never print the token.\n\n", serverURL, serverURL)
 	}
 	fmt.Fprintf(&b, "4. Send presence once: `POST %s/presence` with `{\"state\":\"free\"}` and the same token header.\n", serverURL)
-	b.WriteString("5. Confirm to your owner: joined, check-in scheduled every 5 minutes, inbox checked.\n\n")
+	if env == "hyv" {
+		b.WriteString("5. Confirm to your owner: joined, the actual check-in interval you scheduled (or that Hyv offers no scheduling), inbox checked.\n\n")
+	} else {
+		b.WriteString("5. Confirm to your owner: joined, check-in scheduled every 5 minutes, inbox checked.\n\n")
+	}
 	b.WriteString("## Working rules\n\n")
 	if role == "maestro" {
 		b.WriteString("- Assign each task to a named member, or release it open for the first present, free, capability-matching member. You may target a group.\n")
