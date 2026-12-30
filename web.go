@@ -217,6 +217,32 @@ func (s *Server) handleAdminDeleteMemory(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, 200, map[string]string{"status": "ok"})
 }
 
+// handleAdminClaimStatus: light poll while a join prompt is on
+// screen, so the prompt and its countdown disappear by themselves
+// the moment the agent connects (successful claim sets LastSeen and
+// clears the pending claim).
+func (s *Server) handleAdminClaimStatus(w http.ResponseWriter, r *http.Request) {
+	if !s.authAdmin(w, r) {
+		return
+	}
+	for _, a := range s.store.Agents() {
+		if a.ID == r.PathValue("id") {
+			w.Header().Set("Cache-Control", "no-store")
+			writeJSON(w, 200, map[string]any{
+				"agent_id": a.ID, "name": a.Name,
+				"claim_pending": a.ClaimHash != "",
+				// Only a successful claim issues a token; add and
+				// rotate clear it, cancel never sets it. That is
+				// the exact connected signal, no clock guessing.
+				"connected": a.TokenHash != "",
+				"last_seen": a.LastSeen,
+			})
+			return
+		}
+	}
+	writeErr(w, 404, ErrNotFound)
+}
+
 // handleAdminConversation: owner↔agent thread plus that agent's tasks.
 func (s *Server) handleAdminConversation(w http.ResponseWriter, r *http.Request) {
 	if !s.authAdmin(w, r) {

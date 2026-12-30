@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -97,5 +98,53 @@ func TestRotateKillsOldTokenImmediately(t *testing.T) {
 	}
 	if _, ok := s.Auth(tok2); !ok {
 		t.Fatal("new token fails after claim")
+	}
+}
+
+// The control page polls claim-status while a join prompt is shown
+// and hides the prompt + countdown when the agent connects.
+func TestAdminClaimStatusPendingThenConnected(t *testing.T) {
+	s := testStore(t)
+	srv := &Server{store: s, serverURL: "http://test"}
+	ts := httptest.NewServer(srv.routes())
+	defer ts.Close()
+	_, _, cookies := adminCall(t, ts, "POST", "/admin/setup",
+		`{"password":"correct horse 9","confirm":"correct horse 9"}`, nil)
+	a, code, err := s.AddAgent("m1", "member", nil, true, "Muse", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/admin/agents/" + a.ID + "/claim-status"
+	if c, _, _ := adminCall(t, ts, "GET", path, "", nil); c != 401 {
+		t.Fatalf("claim-status without session code=%d", c)
+	}
+	if c, out, _ := adminCall(t, ts, "GET", path, "", cookies); c != 200 || out["claim_pending"] != true {
+		t.Fatalf("pending code=%d out=%v", c, out)
+	}
+	if _, _, _, err := s.ClaimCredentials(code, "Muse"); err != nil {
+		t.Fatal(err)
+	}
+	c, out, _ := adminCall(t, ts, "GET", path, "", cookies)
+	if c != 200 || out["claim_pending"] != false || out["connected"] != true {
+		t.Fatalf("connected code=%d out=%v", c, out)
+	}
+	if ls, _ := out["last_seen"].(string); ls == "" || strings.HasPrefix(ls, "0001") {
+		t.Fatalf("last_seen not set after claim: %v", out)
+	}
+	// Cancelled code: pending false but NOT connected — the page
+	// must not announce a connection that never happened.
+	a2, _, err := s.AddAgent("m2", "member", nil, true, "Muse", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CancelClaim(a2.ID); err != nil {
+		t.Fatal(err)
+	}
+	c, out, _ = adminCall(t, ts, "GET", "/admin/agents/"+a2.ID+"/claim-status", "", cookies)
+	if c != 200 || out["claim_pending"] != false || out["connected"] != false {
+		t.Fatalf("cancelled code=%d out=%v", c, out)
+	}
+	if c, _, _ := adminCall(t, ts, "GET", "/admin/agents/nope/claim-status", "", cookies); c != 404 {
+		t.Fatalf("unknown agent code=%d", c)
 	}
 }
