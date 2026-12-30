@@ -26,6 +26,15 @@ func TestWebPageHasNoBrowserDialogs(t *testing.T) {
 		}
 	}
 	page := string(controlPage)
+	// The page must fit any screen: fluid grids with min(…,100%) floors,
+	// safe-area padding, and small-screen reflow rules stay in place.
+	for _, want := range []string{"viewport-fit=cover", "env(safe-area-inset-left)",
+		"minmax(min(19rem,100%),1fr)", "@media(max-width:420px)",
+		"@media(pointer:coarse)", "width:min(100%,100rem)"} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("responsive-fit rule missing from web.html: %s", want)
+		}
+	}
 	if strings.Index(page, `id="overlay"`) > strings.Index(page, "<script>") {
 		t.Fatal("modal markup must precede the script in web.html")
 	}
