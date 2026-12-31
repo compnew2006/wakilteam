@@ -9,8 +9,11 @@ import (
 // environment. It carries a one-time claim code only — never the agent
 // token or wake secret — so pasting it into a chat exposes no secret.
 //
-// The prompt is only the identity and joining steps, in the owner's
-// own first-person voice, exactly as the owner chose.
+// The prompt is exactly the owner's chosen template: three identity
+// lines with no heading, then the joining steps, in the owner's own
+// first-person voice. Only the claim code, agent name (and its
+// credentials filename), environment cadence, and maestro check-in
+// instruction vary; the rest of the text is fixed.
 func JoinPrompt(role, env, serverURL, name, claimCode string) (string, error) {
 	if env != "Muse" && env != "instinct" && env != "generic" {
 		return "", fmt.Errorf("env must be Muse, instinct, or generic")
@@ -26,7 +29,7 @@ func JoinPrompt(role, env, serverURL, name, claimCode string) (string, error) {
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "## Your identity in my team\n\n- My team server: %s\n- Your name: %s\n- One-time claim code: %s (it works once and stays valid for about 10 minutes; if it has expired, I can simply issue a fresh prompt)\n\n", serverURL, name, claimCode)
+	fmt.Fprintf(&b, "- My team server: %s\n- Your name: %s\n- One-time claim code: %s (it works once and stays valid for about 10 minutes; if it has expired, I can simply issue a fresh prompt)\n\n", serverURL, name, claimCode)
 	b.WriteString("## Joining, step by step\n\n")
 	b.WriteString("If you are happy to join, here is how:\n\n")
 	credFile := "~/.wakilteam-" + credSlug(name) + ".json"
