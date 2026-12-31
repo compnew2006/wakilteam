@@ -185,9 +185,10 @@ them. Failed logins are rate-limited.
 
 ## Join prompts
 
-- A join prompt is only two sections, in the owner's own
-  first-person voice: "Your identity in my team" (team server,
-  agent name, one-time claim code) and "Joining, step by step"
+- A join prompt is exactly the owner's template, in the owner's
+  own first-person voice: three identity lines with no heading
+  (team server, agent name, one-time claim code), then
+  "Joining, step by step"
   (exchange the code for credentials in a locked file, look at the
   inbox, set up the scheduled check-in, send presence, confirm).
 - The check-in cadence is worded per environment: every 5 minutes

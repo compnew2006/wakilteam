@@ -1,7 +1,5 @@
 # Maestro join prompt (paste into the maestro's assistant account)
 
-## Your identity in my team
-
 - My team server: <SERVER_URL>
 - Your name: <MAESTRO_NAME>
 - One-time claim code: <CLAIM_CODE> (it works once and stays valid for about 10 minutes; if it has expired, I can simply issue a fresh prompt)
