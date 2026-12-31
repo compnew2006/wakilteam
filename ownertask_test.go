@@ -147,7 +147,7 @@ func TestPromptExplainsSupervisorRole(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, want := range []string{"executors and a supervisor", "claim your own part",
-			"collect the results and report them to the owner"} {
+			"collect the results and report them to me"} {
 			if !strings.Contains(p, want) {
 				t.Fatalf("%s prompt missing %q", role, want)
 			}
