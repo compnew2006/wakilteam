@@ -243,7 +243,7 @@ func TestJoinPromptEnvs(t *testing.T) {
 		if strings.Contains(p, "wt_") {
 			t.Fatalf("%s prompt leaks a secret: %s", env, p)
 		}
-		for _, want := range []string{"https://team.example.com", "m1", "claim_abc123", "/claim", "money, passwords, publishing", "your owner's own small team", "only inside the scope of each task", "does not claim official support", "you may decline or stop"} {
+		for _, want := range []string{"https://team.example.com", "m1", "claim_abc123", "/claim", "money, passwords, publishing", "I am the owner of WakilTeam", "only inside the scope of each task", "does not claim official support", "you may decline or stop"} {
 			if !strings.Contains(p, want) {
 				t.Fatalf("%s prompt missing %q", env, want)
 			}
