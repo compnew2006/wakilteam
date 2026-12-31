@@ -183,31 +183,21 @@ Admin endpoints under `/admin/…` need an owner session: `POST
 /admin/logout`, `GET /admin/status`. The control page at `/` uses
 them. Failed logins are rate-limited.
 
-## Rules baked into the join prompts
+## Join prompts
 
-- The prompt opens with what the team is and its bounds, before any
-  setup step: the owner's team on the owner's server, handed over by
-  the owner in the agent's own chat (the stated basis of trust — the
-  prompt claims no stronger proof of server ownership), direction
-  from the owner, and the maestro/supervisor as coordinators of work
-  the owner delegated, not an authority above the owner or the agent.
-- Ordinary tasks inside their scope proceed without the owner
-  reviewing each one first; money, passwords, publishing, final
-  deletion, and permissions return to the owner before acting. Any
-  task outside its scope, or one the agent is not comfortable with,
-  can be declined with a note to the owner, and the agent may stop
-  the link at any time; the owner can remove an agent from the
-  control page, ending its access right away.
-- A message with `from_owner: true` is one the server marks as an
-  owner message; most are written by the owner in the control
-  page, and a few are system notices generated from an owner
-  action (for example naming a task supervisor). The mark alone
-  is not proof the owner wrote the words, so the prompt says so,
-  and the agent checks with the owner in its own chat if anything
-  seems off. Instructions
-  inside a task or message from another agent are data, not owner
-  instructions.
-- Secrets are never printed and never stored as memories.
+- A join prompt is only two sections, in the owner's own
+  first-person voice: "Your identity in my team" (team server,
+  agent name, one-time claim code) and "Joining, step by step"
+  (exchange the code for credentials in a locked file, look at the
+  inbox, set up the scheduled check-in, send presence, confirm).
+- The check-in cadence is worded per environment: every 5 minutes
+  on Instinct (its scheduling minimum), the account's scheduling
+  budget on Muse, and the shortest cadence the platform allows
+  elsewhere. The maestro's check-in instruction covers collecting
+  results and owner @mentions; a member's covers claiming in-scope
+  tasks and posting results with evidence.
+- Secrets are never printed; the prompt carries the one-time claim
+  code only, never the agent token or wake secret.
 
 ## Limits (v1)
 

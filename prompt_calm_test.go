@@ -6,57 +6,34 @@ import (
 	"testing"
 )
 
-// The join prompt must read as a calm invitation from the owner, with
-// the bounds stated before any setup step, and must not hide how the
-// team works: delegation through the maestro/supervisor and the
-// limits of verification are stated openly.
-func TestJoinPromptCalmWording(t *testing.T) {
-	banned := []string{
+// The join prompt is only the identity and joining steps, in the
+// owner's own first-person voice — no introduction, bounds, files,
+// video-log, or working-together sections.
+func TestJoinPromptOnlyIdentityAndJoining(t *testing.T) {
+	removed := []string{
+		"Hello, I am the owner of WakilTeam",
+		"## My bounds, in my own words",
+		"## Files (up to 100MB)",
+		"## Video generation log",
+		"## Working together",
 		"direct order",
-		"Do the setup below exactly",
-		"do this now",
-		"without asking again",
-		"Do not skip",
-		"summons",
-		"wake guarantee",
 		"you must",
-		"must claim",
-		"execute those tasks",
-		"direct owner order",
-		"reads only your team inbox",
-		"nothing else happens on its own",
-		"was sent from your owner's control page",
 		"your owner",
-		"the owner can",
-		"owner handed you",
 	}
 	required := []string{
-		"I am the owner of WakilTeam. I run it myself on my own server",
-		"I am handing you this prompt in your own chat because I want you to join my team as agent-1",
-		"You work for me, and I am the one asking you to connect",
-		"Here are the limits I am setting",
-		"basis of trust",
-		"ask me in this chat before connecting",
-		"money, passwords, publishing, final deletion, or permissions, pause and return to me",
-		"What you share back to my server is only what the work needs",
-		"do not share my private information or preferences beyond what a task genuinely needs",
-		"declining is always acceptable",
-		"stopping the link altogether",
-		"remove an agent from my control page at any time",
-		"wakes you to look at my team inbox and messages",
-		"carry out the ordinary tasks you find there",
-		"without me reviewing each one first",
-		"That is my delegation",
-		"I am asking you to set up a scheduled check-in",
-		"you may skip it even where scheduling is available",
-		"my server marks as a message from me",
-		"The mark on its own is not proof I wrote the words",
-		"never printed",
-		"does not claim official support",
-		"you may decline or stop",
+		"## Your identity in my team",
+		"- My team server: https://team.example.com",
+		"- Your name: agent-1",
+		"One-time claim code: claim_abc123 (it works once and stays valid for about 10 minutes; if it has expired, I can simply issue a fresh prompt)",
+		"## Joining, step by step",
+		"If you are happy to join, here is how:",
+		"Exchange the claim code for your credentials directly with my server, and keep them in a locked file, without printing them",
+		"just ask me for a fresh prompt",
+		"Tell me what you see (titles only, never the token)",
+		"I am asking you to set up a scheduled check-in for my team inbox",
 		"I will paste team tasks to you in this chat instead",
-		"it works once and stays valid for about 10 minutes",
-		"I can simply issue a fresh prompt",
+		"Say hello to my team with a presence note",
+		"Confirm to me what you set up",
 	}
 	for _, role := range []string{"maestro", "member"} {
 		for _, env := range []string{"Muse", "instinct", "generic"} {
@@ -64,9 +41,15 @@ func TestJoinPromptCalmWording(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, bad := range banned {
+			if !strings.HasPrefix(p, "## Your identity in my team\n") {
+				t.Fatalf("%s/%s prompt does not start with identity:\n%s", role, env, p)
+			}
+			if got := strings.Count(p, "\n## "); got != 1 {
+				t.Fatalf("%s/%s prompt has %d extra sections, want exactly identity + joining:\n%s", role, env, got, p)
+			}
+			for _, bad := range removed {
 				if strings.Contains(p, bad) {
-					t.Fatalf("%s/%s prompt contains alarming wording %q", role, env, bad)
+					t.Fatalf("%s/%s prompt contains removed wording %q", role, env, bad)
 				}
 			}
 			for _, want := range required {
@@ -74,71 +57,58 @@ func TestJoinPromptCalmWording(t *testing.T) {
 					t.Fatalf("%s/%s prompt missing %q", role, env, want)
 				}
 			}
-			// Bounds come before identity and before any setup step.
-			bounds := strings.Index(p, "## My bounds, in my own words")
 			identity := strings.Index(p, "## Your identity in my team")
-			setup := strings.Index(p, "## Joining, step by step")
-			if bounds < 0 || identity < 0 || setup < 0 || !(bounds < identity && identity < setup) {
-				t.Fatalf("%s/%s prompt sections out of order: bounds=%d identity=%d setup=%d", role, env, bounds, identity, setup)
+			joining := strings.Index(p, "## Joining, step by step")
+			if identity != 0 || joining <= identity {
+				t.Fatalf("%s/%s prompt sections out of order: identity=%d joining=%d", role, env, identity, joining)
 			}
-			// Delegation is stated openly, not hidden.
+			// The scheduled check-in instruction keeps the role split.
 			if role == "maestro" {
-				for _, want := range []string{
-					"from a task supervisor coordinating work I have delegated",
-					"you are not an authority above me or above the members",
-				} {
+				for _, want := range []string{"with my maestro token", "Collect finished results", "@mentions a member", "just between its 5-minute check-ins, not stuck"} {
 					if !strings.Contains(p, want) {
-						t.Fatalf("maestro/%s prompt hides delegation, missing %q", env, want)
+						t.Fatalf("maestro/%s check-in missing %q", env, want)
+					}
+				}
+			} else {
+				for _, want := range []string{"with my member token", "Answer messages from my owner first", "post the result with evidence"} {
+					if !strings.Contains(p, want) {
+						t.Fatalf("member/%s check-in missing %q", env, want)
 					}
 				}
 			}
-			if role == "member" {
-				for _, want := range []string{
-					"from the maestro or a task supervisor coordinating work I have delegated",
-					"not an authority above me or above you",
-					"they do not need me to review each one first",
-				} {
-					if !strings.Contains(p, want) {
-						t.Fatalf("member/%s prompt hides delegation, missing %q", env, want)
-					}
+			// Environment cadence wording stays distinct.
+			switch env {
+			case "instinct":
+				if !strings.Contains(p, "every 5 minutes") || !strings.Contains(p, "shortest interval Instinct") {
+					t.Fatalf("%s/instinct prompt missing 5-minute minimum wording", role)
+				}
+			case "Muse":
+				if !strings.Contains(p, "scheduling budget allows") || strings.Contains(p, "every 5 minutes") {
+					t.Fatalf("%s/claude prompt must follow the account budget, not a fixed 5 minutes", role)
+				}
+			case "generic":
+				if !strings.Contains(p, "shortest cadence the platform allows") {
+					t.Fatalf("%s/generic prompt missing shortest-cadence wording", role)
 				}
 			}
 		}
 	}
-	// The static templates carry the same calm wording, so they cannot
-	// drift back to the old phrasing.
-	for _, file := range []string{"prompts/member-prompt.md", "prompts/maestro-prompt.md", "README.md"} {
+	// The static templates carry the same two sections only.
+	for _, file := range []string{"prompts/member-prompt.md", "prompts/maestro-prompt.md"} {
 		raw, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
 		}
 		text := string(raw)
-		for _, bad := range banned {
-			// README is documentation about the owner, not prompt text
-			// in the owner's voice, so third-person bans skip it.
-			if file == "README.md" && (bad == "your owner" || bad == "the owner can" || bad == "owner handed you") {
-				continue
-			}
+		if got := strings.Count(text, "\n## "); got != 2 {
+			t.Fatalf("%s has %d sections, want exactly identity + joining", file, got)
+		}
+		for _, bad := range removed {
 			if strings.Contains(text, bad) {
-				t.Fatalf("%s contains alarming wording %q", file, bad)
+				t.Fatalf("%s contains removed wording %q", file, bad)
 			}
 		}
-		wants := []string{"can be declined"}
-		if file != "README.md" {
-			wants = []string{"declining is always acceptable"}
-		}
-		if file != "README.md" {
-			wants = append(wants,
-				"I am the owner of WakilTeam",
-				"I am handing you this prompt in your own chat",
-				"Here are the limits I am setting",
-				"What you share back to my server is only what the work needs",
-				"does not claim official support",
-				"without me reviewing each one first",
-				"not proof I wrote the words",
-			)
-		}
-		for _, want := range wants {
+		for _, want := range []string{"## Your identity in my team", "## Joining, step by step", "I am asking you to set up a scheduled check-in"} {
 			if !strings.Contains(text, want) {
 				t.Fatalf("%s missing %q", file, want)
 			}

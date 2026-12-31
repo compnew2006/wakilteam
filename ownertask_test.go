@@ -140,21 +140,6 @@ func TestOwnerTaskValidation(t *testing.T) {
 	}
 }
 
-func TestPromptExplainsSupervisorRole(t *testing.T) {
-	for _, role := range []string{"maestro", "member"} {
-		p, err := JoinPrompt(role, "Muse", "https://team.example.com", "agent", "code")
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, want := range []string{"executors and a supervisor", "claim your own part",
-			"collect the results and report them to me"} {
-			if !strings.Contains(p, want) {
-				t.Fatalf("%s prompt missing %q", role, want)
-			}
-		}
-	}
-}
-
 func TestOwnerTaskCancelFreesExecutor(t *testing.T) {
 	s, _, sa, eg, _ := mentionTeam(t)
 	task, err := s.CreateOwnerTask("x", "", []string{"instinct-sa"}, "زقزوق")

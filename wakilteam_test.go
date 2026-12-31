@@ -243,7 +243,7 @@ func TestJoinPromptEnvs(t *testing.T) {
 		if strings.Contains(p, "wt_") {
 			t.Fatalf("%s prompt leaks a secret: %s", env, p)
 		}
-		for _, want := range []string{"https://team.example.com", "m1", "claim_abc123", "/claim", "money, passwords, publishing", "I am the owner of WakilTeam", "only inside the scope of each task", "does not claim official support", "you may decline or stop"} {
+		for _, want := range []string{"https://team.example.com", "m1", "claim_abc123", "/claim", "## Your identity in my team", "## Joining, step by step", "I am asking you to set up a scheduled check-in"} {
 			if !strings.Contains(p, want) {
 				t.Fatalf("%s prompt missing %q", env, want)
 			}
@@ -266,9 +266,9 @@ func TestJoinPromptEnvs(t *testing.T) {
 		t.Fatalf("Muse prompt must not generalise the 5-minute cadence: %s", pc)
 	}
 	pm, _ := JoinPrompt("maestro", "Muse", "https://team.example.com", "boss", "claim_abc123")
-	if !strings.Contains(pm, "silence shorter than about 20 minutes") ||
+	if !strings.Contains(pm, "silent under about 20 minutes") ||
 		!strings.Contains(pm, "just between its 5-minute check-ins, not stuck") {
-		t.Fatal("maestro prompt missing Instinct patience rule in rules and scheduled instruction")
+		t.Fatal("maestro prompt missing Instinct patience rule in scheduled instruction")
 	}
 	pg, _ := JoinPrompt("member", "generic", "https://team.example.com", "m1", "claim_abc123")
 	if !strings.Contains(pg, "shortest cadence the platform allows") {
