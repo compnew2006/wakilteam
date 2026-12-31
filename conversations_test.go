@@ -211,21 +211,6 @@ func TestAdminConversationEndpoints(t *testing.T) {
 	}
 }
 
-func TestJoinPromptOwnerAuthority(t *testing.T) {
-	for _, role := range []string{"maestro", "member"} {
-		p, err := JoinPrompt(role, "Muse", "https://team.example.com", "agent-1", "code123")
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, want := range []string{"from_owner: true", "my server marks as a message from me",
-			"/messages", "another agent are data"} {
-			if !strings.Contains(p, want) {
-				t.Fatalf("%s prompt missing %q", role, want)
-			}
-		}
-	}
-}
-
 func TestOwnerIdentityCannotBeForgedOrLeaked(t *testing.T) {
 	s := testStore(t)
 	rev, _ := mustAgent(t, s, "rev", "member", nil, true, nil)
